@@ -1,0 +1,223 @@
+set_hardware_scene:
+  name: Set Hardware Scene
+  description: Activate one of the 21 native hardware effects with 1 to 6 RGB colors, speed, brightness, and optional bulb mask.
+  fields:
+    entity_id:
+      name: Entity
+      required: false
+      selector:
+        entity:
+          domain: light
+    effect:
+      name: Effect
+      required: true
+      selector:
+        select:
+          options:
+            - Blocking
+            - Chain
+            - Chase
+            - Collide
+            - Drift
+            - Fade Melt
+            - Fade Shift
+            - Flame
+            - Lightning
+            - Morph
+            - Pulse
+            - Shimmer
+            - Shuffle
+            - Solid
+            - Stacking
+            - Strobe
+            - Thunderstorm
+            - Twinkle
+            - Wave
+            - Wave Chase
+            - Vibe
+    colors:
+      name: Colors (1-6 Hex RGB)
+      required: false
+      example: ["#002244", "#69BE28"]
+      selector:
+        object:
+    speed:
+      name: Speed (0-100)
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+    brightness:
+      name: Brightness (1-100)
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 100
+    bulb_mask:
+      name: Active Bulb Indices
+      required: false
+      example: [1, 2, 3, 10]
+      selector:
+        object:
+
+set_static_block_pattern:
+  name: Set Static Block Pattern
+  description: Push a static dp106 per-bulb frame alternating palette colors every N pucks without motion.
+  fields:
+    entity_id:
+      name: Entity
+      required: false
+      selector:
+        entity:
+          domain: light
+    colors:
+      name: Colors (1-6 Hex RGB)
+      required: true
+      example: ["#FF0000", "#FFFFFF"]
+      selector:
+        object:
+    block_size:
+      name: Pucks per Color Block
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 20
+    brightness:
+      name: Brightness (1-100)
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 100
+    bulb_mask:
+      name: Active Bulb Indices
+      required: false
+      selector:
+        object:
+
+set_per_bulb_frame:
+  name: Set Per-Bulb Frame
+  description: Set exact {index, r, g, b, brightness} values for individual pucks.
+  fields:
+    entity_id:
+      name: Entity
+      required: false
+      selector:
+        entity:
+          domain: light
+    frames:
+      name: Bulb Frames
+      required: true
+      example: [{"index": 1, "r": 255, "g": 0, "b": 0, "brightness": 100}]
+      selector:
+        object:
+
+run_custom_animation:
+  name: Run Custom Animation
+  description: Start host-driven custom animation loop (1-15 FPS when speed > 0, freezes when speed == 0).
+  fields:
+    entity_id:
+      name: Entity
+      required: false
+      selector:
+        entity:
+          domain: light
+    mode:
+      name: Animation Mode
+      required: true
+      default: gradient_flow
+      selector:
+        select:
+          options:
+            - gradient_flow
+            - zone_chase
+            - circadian_kelvin
+    colors:
+      name: Colors (1-6 Hex RGB)
+      required: false
+      selector:
+        object:
+    speed:
+      name: Speed (0-100)
+      required: true
+      default: 50
+      selector:
+        number:
+          min: 0
+          max: 100
+    brightness:
+      name: Brightness (1-100)
+      required: true
+      default: 90
+      selector:
+        number:
+          min: 1
+          max: 100
+
+save_scene:
+  name: Save Scene
+  description: Snapshot current light configuration into persistent scene storage.
+  fields:
+    name:
+      name: Scene Name
+      required: true
+      selector:
+        text:
+    scene_data:
+      name: Optional Scene Payload Override
+      required: false
+      selector:
+        object:
+
+save_zone_map:
+  name: Save Zone Map
+  description: Persist named roofline segments (e.g. left_eave, center_peak, right_eave).
+  fields:
+    zones:
+      name: Zone Map
+      required: true
+      example: {"left_eave": [1, 2, 3], "center_peak": [15, 16, 17]}
+      selector:
+        object:
+
+start_calibration:
+  name: Start Strand Calibration
+  description: Enter End-of-Strand Calibration Wizard (sets temp length 150 and lights green marker).
+
+step_calibration:
+  name: Step Strand Calibration
+  description: Move the green calibration marker by delta (-10, -1, +1, +10) or tag a landmark.
+  fields:
+    delta:
+      name: Step Delta
+      required: false
+      default: 1
+      selector:
+        number:
+          min: -150
+          max: 150
+    tag_landmark:
+      name: Landmark Zone Tag (Optional)
+      required: false
+      selector:
+        text:
+
+commit_calibration:
+  name: Commit Strand Calibration
+  description: Lock calibrated bulb count into controller flash memory and save landmarks.
+  fields:
+    final_length:
+      name: Final Bulb Count
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 200
+
+cancel_calibration:
+  name: Cancel Strand Calibration
+  description: Cancel calibration and restore previous strand length and lighting state.

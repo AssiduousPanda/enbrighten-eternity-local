@@ -1,0 +1,24 @@
+{
+  "domain": "enbrighten_local",
+  "name": "Enbrighten Eternity Local",
+  "codeowners": ["@enbrighten-local"],
+  "config_flow": true,
+  "dependencies": ["bluetooth", "frontend", "http"],
+  "documentation": "https://github.com/ctrought/enbrighten2mqtt",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "requirements": [
+    "bleak>=0.21.0",
+    "cryptography>=41.0.0",
+    "tinytuya>=1.13.0"
+  ],
+  "bluetooth": [
+    {
+      "service_uuid": "0000fd50-0000-1000-8000-00805f9b34fb"
+    },
+    {
+      "manufacturer_id": 2000
+    }
+  ],
+  "version": "1.0.0"
+}

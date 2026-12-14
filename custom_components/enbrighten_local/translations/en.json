@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Enbrighten Eternity Local Setup",
+        "description": "Choose how to add your Enbrighten Eternity Eave Lights without cloud dependency.",
+        "menu_options": {
+          "ble_scan": "Provision New Controller via Bluetooth (Zero Cloud)",
+          "direct_local": "Direct Local Entry (Existing Device ID & Local Key)",
+          "legacy_cloud": "Optional Legacy Cloud Key Fetch (One-Time)"
+        }
+      },
+      "ble_scan": {
+        "title": "Select Unprovisioned Controller",
+        "description": "Put your controller in pairing mode (rapidly blinking) and select it below.",
+        "data": {
+          "controller": "Discovered Controller"
+        }
+      },
+      "ble_wifi": {
+        "title": "2.4 GHz Wi-Fi Credentials",
+        "description": "Enter your IoT 2.4 GHz Wi-Fi credentials. Credentials are injected locally over BLE.",
+        "data": {
+          "ssid": "2.4 GHz Wi-Fi SSID",
+          "password": "Wi-Fi Password",
+          "timezone": "Timezone",
+          "strand_length": "Initial Strand Length (Bulbs)"
+        }
+      },
+      "direct_local": {
+        "title": "Direct Local Connection",
+        "description": "Enter your controller's local Tuya v3.5 credentials.",
+        "data": {
+          "device_id": "Device ID",
+          "local_key": "Local Key (16 chars)",
+          "ip_address": "IP Address",
+          "mac_address": "MAC Address (Optional)",
+          "strand_length": "Strand Length (Bulbs)"
+        }
+      },
+      "legacy_cloud": {
+        "title": "One-Time Legacy Cloud Key Fetch",
+        "description": "Pull your local_key once before blocking WAN access on your IoT VLAN.",
+        "data": {
+          "region": "Tuya Region",
+          "access_id": "Tuya Access ID",
+          "access_secret": "Tuya Access Secret",
+          "device_id": "Device ID",
+          "ip_address": "Local IP Address",
+          "strand_length": "Strand Length (Bulbs)"
+        }
+      }
+    },
+    "error": {
+      "no_ble_devices": "No unprovisioned Enbrighten BLE controllers found. Ensure the controller is blinking rapidly.",
+      "ble_provision_failed": "BLE Wi-Fi provisioning or LAN handshake failed.",
+      "cannot_connect": "Unable to connect to TCP port 6668 on the specified IP address.",
+      "cloud_fetch_failed": "Failed to fetch local_key from Tuya OpenAPI or connect locally."
+    },
+    "abort": {
+      "already_configured": "This Enbrighten controller is already configured."
+    }
+  }
+}

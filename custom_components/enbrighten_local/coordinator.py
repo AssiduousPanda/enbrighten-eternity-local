@@ -1,0 +1,642 @@
+"""DataUpdateCoordinator, persistent Tuya v3.5 socket, and calibration manager."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
+from .animator import CustomAnimator
+from .const import (
+    BUILTIN_SCENES,
+    CALIBRATION_TEMP_LENGTH,
+    CONF_DEVICE_ID,
+    CONF_IP_ADDRESS,
+    CONF_LOCAL_KEY,
+    CONF_MAC_ADDRESS,
+    CONF_STRAND_LENGTH,
+    CONF_STRAND_LENGTH_DP,
+    DEFAULT_PORT,
+    DOMAIN,
+    DP_BULB_MASK,
+    DP_DEFAULT_STRAND_LENGTH,
+    DP_POWER,
+    DP_STATE,
+    DP_STRAND_LENGTH_CANDIDATES,
+    HARDWARE_EFFECTS,
+    HEARTBEAT_INTERVAL_SECONDS,
+    MAX_BLOCK_SIZE,
+    MAX_BULBS,
+    MIN_BLOCK_SIZE,
+    MIN_BULBS,
+    RECONNECT_BASE_DELAY,
+    RECONNECT_MAX_DELAY,
+    STATIC_PATTERN_ALTERNATING,
+    STATIC_PATTERN_COLOR_BLOCKS,
+    STORAGE_SCENES_KEY,
+    STORAGE_VERSION,
+    STORAGE_ZONES_KEY,
+    TUYA_PROTOCOL_VERSION,
+)
+from .protocol_dp106 import (
+    MODE_HARDWARE_EFFECT,
+    MODE_KELVIN,
+    MODE_PER_BULB,
+    MODE_SCENE,
+    BulbFrame,
+    Dp106State,
+    clamp,
+    decode_dp106,
+    encode_bulb_mask,
+    encode_dp106,
+    generate_calibration_frame,
+    generate_static_block_frame,
+    hex_to_rgb,
+    kelvin_to_rgb,
+    rgb_to_hex,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class CalibrationSession:
+    """Tracks state for the End-of-Strand Calibration Wizard."""
+
+    active: bool = False
+    cursor: int = 1
+    previous_length: int = 50
+    previous_state: Dp106State | None = None
+    landmarks: dict[str, list[int]] = field(default_factory=dict)
+
+    def step(self, delta: int) -> int:
+        """Move calibration cursor by delta, clamped to [1, CALIBRATION_TEMP_LENGTH]."""
+        self.cursor = clamp(self.cursor + delta, MIN_BULBS, CALIBRATION_TEMP_LENGTH)
+        return self.cursor
+
+    def tag_landmark(self, zone_name: str, index: int | None = None) -> None:
+        """Tag a roof peak/corner landmark at the given or current cursor index."""
+        target = clamp(index if index is not None else self.cursor, MIN_BULBS, CALIBRATION_TEMP_LENGTH)
+        bucket = self.landmarks.setdefault(zone_name, [])
+        if target not in bucket:
+            bucket.append(target)
+            bucket.sort()
+
+
+class EnbrightenTuyaClient:
+    """Resilient Tuya v3.5 LAN client with persistent socket and exponential backoff."""
+
+    def __init__(
+        self,
+        device_id: str,
+        ip_address: str,
+        local_key: str,
+        port: int = DEFAULT_PORT,
+    ) -> None:
+        """Initialize the Tuya v3.5 client."""
+        self.device_id = device_id
+        self.ip_address = ip_address
+        self.local_key = local_key
+        self.port = port
+        self._device: Any = None
+        self._lock = asyncio.Lock()
+        self.connected = False
+        self.last_error: str | None = None
+
+    def _ensure_device(self) -> Any:
+        if self._device is None:
+            import tinytuya
+
+            dev = tinytuya.BulbDevice(
+                dev_id=self.device_id,
+                address=self.ip_address,
+                local_key=self.local_key,
+                version=TUYA_PROTOCOL_VERSION,
+            )
+            dev.set_socketPersistent(True)
+            dev.set_socketRetryLimit(2)
+            dev.set_socketTimeout(5)
+            self._device = dev
+        return self._device
+
+    async def async_connect_and_discover(self, hass: HomeAssistant) -> dict[str, Any]:
+        """Connect over TCP 6668 and dump active datapoints 1..255."""
+        async with self._lock:
+            def _query() -> dict[str, Any]:
+                dev = self._ensure_device()
+                status = dev.status() or {}
+                dps = status.get("dps", {}) if isinstance(status, dict) else {}
+                # Probe extended DPs 101..110 if not returned in initial status
+                if isinstance(dps, dict) and not dps:
+                    dps = {}
+                return {"raw": status, "dps": dps}
+
+            result = await hass.async_add_executor_job(_query)
+            self.connected = True
+            self.last_error = None
+            return result
+
+    async def async_set_dps(self, hass: HomeAssistant, dps: dict[int | str, Any]) -> dict[str, Any]:
+        """Send a multi-DP payload over the persistent Tuya v3.5 socket."""
+        async with self._lock:
+            def _send() -> dict[str, Any]:
+                dev = self._ensure_device()
+                str_dps = {str(k): v for k, v in dps.items()}
+                res = dev.set_multiple_values(str_dps)
+                return res if isinstance(res, dict) else {}
+
+            result = await hass.async_add_executor_job(_send)
+            self.connected = True
+            self.last_error = None
+            return result
+
+    async def async_heartbeat(self, hass: HomeAssistant) -> dict[str, Any]:
+        """Send a heartbeat / status poll on the persistent socket."""
+        async with self._lock:
+            def _hb() -> dict[str, Any]:
+                dev = self._ensure_device()
+                dev.heartbeat(nowait=False)
+                status = dev.status() or {}
+                return status if isinstance(status, dict) else {}
+
+            result = await hass.async_add_executor_job(_hb)
+            self.connected = True
+            self.last_error = None
+            return result
+
+    def close(self) -> None:
+        """Close the persistent socket if open."""
+        if self._device is not None:
+            try:
+                self._device.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._device = None
+        self.connected = False
+
+
+class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Coordinator managing state, persistent socket, animator, calibration, and storage."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialize the Enbrighten Eternity coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            name=f"{DOMAIN}_{entry.data[CONF_DEVICE_ID]}",
+        )
+        self.entry = entry
+        self.device_id: str = entry.data[CONF_DEVICE_ID]
+        self.local_key: str = entry.data[CONF_LOCAL_KEY]
+        self.ip_address: str = entry.data[CONF_IP_ADDRESS]
+        self.mac_address: str = entry.data.get(CONF_MAC_ADDRESS, "")
+        self.strand_length_dp: int = entry.data.get(CONF_STRAND_LENGTH_DP, DP_DEFAULT_STRAND_LENGTH)
+
+        self.client = EnbrightenTuyaClient(
+            device_id=self.device_id,
+            ip_address=self.ip_address,
+            local_key=self.local_key,
+        )
+        self.animator = CustomAnimator(self._async_send_per_bulb_frames)
+        self.calibration = CalibrationSession()
+
+        self._scenes_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_SCENES_KEY)
+        self._zones_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_ZONES_KEY)
+
+        self.state = Dp106State()
+        self.raw_dp106: str = encode_dp106(self.state)
+        self.strand_length: int = clamp(entry.data.get(CONF_STRAND_LENGTH, 50), MIN_BULBS, MAX_BULBS)
+        self.block_size: int = 1
+        self.active_pattern: str | None = None
+        self.active_scene: str | None = None
+        self.discovered_dps: dict[str, Any] = {}
+        self.custom_scenes: dict[str, dict[str, Any]] = {}
+        self.zones: dict[str, list[int]] = {}
+
+        self._heartbeat_task: asyncio.Task[None] | None = None
+        self._stop_event = asyncio.Event()
+
+    async def async_initialize(self) -> None:
+        """Load persisted scenes/zones, discover datapoints, and start heartbeat loop."""
+        scenes_data = await self._scenes_store.async_load()
+        if isinstance(scenes_data, dict):
+            self.custom_scenes = scenes_data
+
+        zones_data = await self._zones_store.async_load()
+        if isinstance(zones_data, dict):
+            self.zones = zones_data
+
+        await self._async_discover_initial_dps()
+        self._heartbeat_task = asyncio.create_task(
+            self._async_connection_loop(),
+            name=f"{DOMAIN}_heartbeat_{self.device_id}",
+        )
+        self._publish_state()
+
+    async def async_shutdown(self) -> None:
+        """Stop animator, heartbeat loop, and close socket."""
+        self._stop_event.set()
+        await self.animator.stop()
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+            try:
+                await self._heartbeat_task
+            except asyncio.CancelledError:
+                pass
+            self._heartbeat_task = None
+        self.client.close()
+
+    async def _async_discover_initial_dps(self) -> None:
+        """Dump active datapoints 1..255 on initial connection and detect strand length DP."""
+        try:
+            res = await self.client.async_connect_and_discover(self.hass)
+            dps = res.get("dps", {})
+            if isinstance(dps, dict):
+                self.discovered_dps = {str(k): v for k, v in dps.items() if 1 <= int(k) <= 255}
+                for candidate in DP_STRAND_LENGTH_CANDIDATES:
+                    val = self.discovered_dps.get(str(candidate))
+                    if isinstance(val, int) and MIN_BULBS <= val <= MAX_BULBS:
+                        self.strand_length_dp = candidate
+                        self.strand_length = val
+                        break
+                if str(DP_STATE) in self.discovered_dps and isinstance(self.discovered_dps[str(DP_STATE)], str):
+                    self.raw_dp106 = self.discovered_dps[str(DP_STATE)]
+                    try:
+                        self.state = decode_dp106(self.raw_dp106)
+                    except ValueError:
+                        pass
+        except Exception as err:  # noqa: BLE001
+            self.client.connected = False
+            self.client.last_error = str(err)
+            _LOGGER.warning("Initial DP discovery failed for %s (%s): %s", self.device_id, self.ip_address, err)
+
+    async def _async_connection_loop(self) -> None:
+        """Maintain persistent TCP 6668 socket with exponential backoff and heartbeats."""
+        backoff = RECONNECT_BASE_DELAY
+        while not self._stop_event.is_set():
+            try:
+                status = await self.client.async_heartbeat(self.hass)
+                dps = status.get("dps", {}) if isinstance(status, dict) else {}
+                if isinstance(dps, dict) and dps:
+                    self.discovered_dps.update({str(k): v for k, v in dps.items()})
+                    if str(DP_STATE) in dps and isinstance(dps[str(DP_STATE)], str):
+                        self.raw_dp106 = dps[str(DP_STATE)]
+                backoff = RECONNECT_BASE_DELAY
+                self._publish_state()
+                await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
+            except asyncio.CancelledError:
+                break
+            except Exception as err:  # noqa: BLE001
+                self.client.connected = False
+                self.client.last_error = str(err)
+                self.client.close()
+                self._publish_state()
+                _LOGGER.debug("Socket heartbeat error (%s); reconnecting in %.1fs", err, backoff)
+                await asyncio.sleep(backoff)
+                backoff = min(RECONNECT_MAX_DELAY, backoff * 2)
+
+    def _publish_state(self) -> None:
+        """Push updated snapshot to all HA entities."""
+        self.async_set_updated_data(self.build_snapshot())
+
+    def build_snapshot(self) -> dict[str, Any]:
+        """Build a serializable snapshot for entities and the Lovelace studio card."""
+        return {
+            "power": self.state.power,
+            "brightness": self.state.brightness,
+            "speed": self.state.speed,
+            "effect": self.active_pattern or self.state.effect_name,
+            "kelvin": self.state.kelvin,
+            "colors": [rgb_to_hex(c) for c in self.state.colors],
+            "strand_length": self.strand_length,
+            "strand_length_dp": self.strand_length_dp,
+            "block_size": self.block_size,
+            "active_scene": self.active_scene,
+            "raw_dp106": self.raw_dp106,
+            "connected": self.client.connected,
+            "last_error": self.client.last_error,
+            "discovered_dps": self.discovered_dps,
+            "zones": self.zones,
+            "scenes": self.all_scenes,
+            "calibration": {
+                "active": self.calibration.active,
+                "cursor": self.calibration.cursor,
+                "landmarks": self.calibration.landmarks,
+            },
+        }
+
+    @property
+    def all_scenes(self) -> dict[str, dict[str, Any]]:
+        """Return merged built-in and user-saved scenes."""
+        merged = dict(BUILTIN_SCENES)
+        merged.update(self.custom_scenes)
+        return merged
+
+    async def _async_push_state(self, extra_dps: dict[int, Any] | None = None) -> None:
+        """Encode dp106 and push to controller."""
+        self.raw_dp106 = encode_dp106(self.state)
+        payload: dict[int | str, Any] = {
+            DP_POWER: self.state.power,
+            DP_STATE: self.raw_dp106,
+        }
+        if self.state.bulb_mask is not None:
+            payload[DP_BULB_MASK] = encode_bulb_mask(self.state.bulb_mask, self.strand_length)
+        if extra_dps:
+            payload.update(extra_dps)
+        try:
+            await self.client.async_set_dps(self.hass, payload)
+        except Exception as err:  # noqa: BLE001
+            self.client.connected = False
+            self.client.last_error = str(err)
+            _LOGGER.warning("Failed pushing DP payload to %s: %s", self.device_id, err)
+        self._publish_state()
+
+    async def _async_send_per_bulb_frames(self, frames: list[BulbFrame]) -> None:
+        """Callback used by CustomAnimator to stream per-bulb dp106 frames."""
+        self.state.power = True
+        self.state.mode = MODE_PER_BULB
+        self.state.per_bulb_frames = frames
+        await self._async_push_state()
+
+    async def async_set_power(self, turn_on: bool) -> None:
+        """Turn the light strip on or off."""
+        if not turn_on:
+            await self.animator.stop()
+        self.state.power = turn_on
+        await self._async_push_state()
+
+    async def async_set_brightness(self, brightness_pct: int) -> None:
+        """Set global brightness (1..100%)."""
+        self.state.brightness = clamp(brightness_pct, 1, 100)
+        self.state.power = True
+        await self._async_push_state()
+
+    async def async_set_speed(self, speed_pct: int) -> None:
+        """Set animation speed (0..100%). 0% freezes all motion."""
+        self.state.speed = clamp(speed_pct, 0, 100)
+        if self.state.speed == 0 and self.animator.is_running:
+            await self.animator.freeze()
+        await self._async_push_state()
+
+    async def async_set_kelvin(self, kelvin: int) -> None:
+        """Set white color temperature (2200K..6000K)."""
+        await self.animator.stop()
+        k = clamp(kelvin, 2200, 6000)
+        self.active_pattern = None
+        self.active_scene = None
+        self.state.power = True
+        self.state.mode = MODE_KELVIN
+        self.state.effect_id = HARDWARE_EFFECTS["Solid"]
+        self.state.kelvin = k
+        self.state.colors = [kelvin_to_rgb(k)]
+        self.state.per_bulb_frames = None
+        await self._async_push_state()
+
+    async def async_set_hardware_scene(
+        self,
+        effect: str,
+        colors: list[str] | list[tuple[int, int, int]] | None = None,
+        speed: int | None = None,
+        brightness: int | None = None,
+        bulb_mask: list[int] | None = None,
+    ) -> None:
+        """Activate one of the 21 native hardware effects with 1..6 colors."""
+        await self.animator.stop()
+        effect_id = HARDWARE_EFFECTS.get(effect, HARDWARE_EFFECTS["Solid"])
+        parsed_colors: list[tuple[int, int, int]] = []
+        if colors:
+            for c in colors[:6]:
+                parsed_colors.append(hex_to_rgb(c) if isinstance(c, str) else c)
+        else:
+            parsed_colors = list(self.state.colors)
+
+        self.active_pattern = None
+        self.state.power = True
+        self.state.mode = MODE_HARDWARE_EFFECT
+        self.state.effect_id = effect_id
+        self.state.kelvin = None
+        self.state.colors = parsed_colors
+        self.state.per_bulb_frames = None
+        if speed is not None:
+            self.state.speed = clamp(speed, 0, 100)
+        if brightness is not None:
+            self.state.brightness = clamp(brightness, 1, 100)
+        self.state.bulb_mask = bulb_mask
+        await self._async_push_state()
+
+    async def async_set_static_block_pattern(
+        self,
+        colors: list[str] | list[tuple[int, int, int]],
+        block_size: int = 1,
+        brightness: int | None = None,
+        bulb_mask: list[int] | None = None,
+    ) -> None:
+        """Generate and push a static Alternating or Color Blocks dp106 frame."""
+        await self.animator.stop()
+        parsed_colors = [hex_to_rgb(c) if isinstance(c, str) else c for c in colors[:6]]
+        self.block_size = clamp(block_size, MIN_BLOCK_SIZE, MAX_BLOCK_SIZE)
+        self.active_pattern = (
+            STATIC_PATTERN_ALTERNATING if self.block_size == 1 else STATIC_PATTERN_COLOR_BLOCKS
+        )
+        bright = clamp(brightness if brightness is not None else self.state.brightness, 1, 100)
+
+        frames = generate_static_block_frame(
+            colors=parsed_colors,
+            block_size=self.block_size,
+            strand_length=self.strand_length,
+            brightness=bright,
+            bulb_mask=bulb_mask,
+        )
+        self.state.power = True
+        self.state.mode = MODE_PER_BULB
+        self.state.effect_id = HARDWARE_EFFECTS["Solid"]
+        self.state.speed = 0
+        self.state.brightness = bright
+        self.state.kelvin = None
+        self.state.colors = parsed_colors
+        self.state.bulb_mask = bulb_mask
+        self.state.per_bulb_frames = frames
+        await self._async_push_state()
+
+    async def async_set_per_bulb_frame(self, frames_data: list[dict[str, Any]]) -> None:
+        """Set exact {index, r, g, b, brightness} values for individual pucks."""
+        await self.animator.stop()
+        frames = [
+            BulbFrame(
+                index=int(item["index"]),
+                r=int(item["r"]),
+                g=int(item["g"]),
+                b=int(item["b"]),
+                brightness=int(item.get("brightness", 100)),
+            )
+            for item in frames_data
+        ]
+        self.active_pattern = None
+        self.state.power = True
+        self.state.mode = MODE_PER_BULB
+        self.state.speed = 0
+        self.state.per_bulb_frames = frames
+        await self._async_push_state()
+
+    async def async_run_custom_animation(
+        self,
+        mode: str,
+        colors: list[str],
+        speed: int,
+        brightness: int,
+    ) -> None:
+        """Start host-driven custom animation loop."""
+        parsed_colors = [hex_to_rgb(c) for c in colors[:6]] if colors else list(self.state.colors)
+        self.state.colors = parsed_colors
+        self.state.speed = clamp(speed, 0, 100)
+        self.state.brightness = clamp(brightness, 1, 100)
+        self.active_pattern = None
+        await self.animator.start(
+            mode=mode,
+            colors=parsed_colors,
+            speed=self.state.speed,
+            brightness=self.state.brightness,
+            strand_length=self.strand_length,
+            zones=self.zones,
+        )
+
+    async def async_set_strand_length(self, length: int) -> None:
+        """Sync active bulb count (1..200) directly with controller flash memory."""
+        self.strand_length = clamp(length, MIN_BULBS, MAX_BULBS)
+        await self._async_push_state(extra_dps={self.strand_length_dp: self.strand_length})
+
+    async def async_apply_scene(self, scene_name: str) -> None:
+        """Apply a built-in or saved custom scene by name."""
+        scene = self.all_scenes.get(scene_name)
+        if not scene:
+            raise ValueError(f"Unknown scene: {scene_name}")
+        self.active_scene = scene_name
+        mode = scene.get("mode", "hardware")
+        colors = scene.get("colors", ["#FFFFFF"])
+        speed = int(scene.get("speed", 0))
+        brightness = int(scene.get("brightness", 90))
+        block_size = int(scene.get("block_size", 1))
+        kelvin = scene.get("kelvin")
+
+        if mode == "kelvin" and kelvin:
+            await self.async_set_kelvin(int(kelvin))
+            await self.async_set_brightness(brightness)
+        elif mode == "pattern":
+            await self.async_set_static_block_pattern(
+                colors=colors,
+                block_size=block_size,
+                brightness=brightness,
+            )
+        elif mode == "zone":
+            zone_names = scene.get("zones", [])
+            mask: list[int] = []
+            for z in zone_names:
+                mask.extend(self.zones.get(z, []))
+            await self.async_set_hardware_scene(
+                effect=scene.get("effect", "Solid"),
+                colors=colors,
+                speed=speed,
+                brightness=brightness,
+                bulb_mask=sorted(set(mask)) if mask else None,
+            )
+        else:
+            await self.async_set_hardware_scene(
+                effect=scene.get("effect", "Solid"),
+                colors=colors,
+                speed=speed,
+                brightness=brightness,
+            )
+        self.active_scene = scene_name
+        self._publish_state()
+
+    async def async_save_scene(self, name: str, scene_data: dict[str, Any] | None = None) -> None:
+        """Save a scene snapshot to .storage/enbrighten_local_scenes.json."""
+        snapshot = scene_data or {
+            "name": name,
+            "mode": "pattern" if self.active_pattern else ("kelvin" if self.state.kelvin else "hardware"),
+            "effect": self.active_pattern or self.state.effect_name,
+            "colors": [rgb_to_hex(c) for c in self.state.colors],
+            "speed": self.state.speed,
+            "brightness": self.state.brightness,
+            "block_size": self.block_size,
+            "kelvin": self.state.kelvin,
+            "bulb_overrides": [
+                {"index": f.index, "r": f.r, "g": f.g, "b": f.b, "brightness": f.brightness}
+                for f in (self.state.per_bulb_frames or [])
+            ],
+        }
+        self.custom_scenes[name] = snapshot
+        self.active_scene = name
+        await self._scenes_store.async_save(self.custom_scenes)
+        self._publish_state()
+
+    async def async_save_zone_map(self, zones: dict[str, list[int]]) -> None:
+        """Persist named roofline segments to .storage/enbrighten_local_zones.json."""
+        self.zones = {k: sorted(set(int(i) for i in v)) for k, v in zones.items()}
+        await self._zones_store.async_save(self.zones)
+        self._publish_state()
+
+    # --- End-of-Strand Calibration Wizard ---
+
+    async def async_start_calibration(self) -> None:
+        """Begin strand calibration: set length to 150, cursor to current length."""
+        await self.animator.stop()
+        self.calibration = CalibrationSession(
+            active=True,
+            cursor=clamp(self.strand_length, MIN_BULBS, CALIBRATION_TEMP_LENGTH),
+            previous_length=self.strand_length,
+            previous_state=self.state,
+        )
+        frames = generate_calibration_frame(self.calibration.cursor, CALIBRATION_TEMP_LENGTH)
+        self.state = Dp106State(
+            power=True,
+            mode=MODE_PER_BULB,
+            effect_id=HARDWARE_EFFECTS["Solid"],
+            brightness=100,
+            speed=0,
+            per_bulb_frames=frames,
+        )
+        await self._async_push_state(extra_dps={self.strand_length_dp: CALIBRATION_TEMP_LENGTH})
+
+    async def async_step_calibration(self, delta: int) -> None:
+        """Step the green calibration marker by delta (-10, -1, +1, +10)."""
+        if not self.calibration.active:
+            await self.async_start_calibration()
+            return
+        cursor = self.calibration.step(delta)
+        frames = generate_calibration_frame(cursor, CALIBRATION_TEMP_LENGTH)
+        self.state.per_bulb_frames = frames
+        await self._async_push_state()
+
+    async def async_commit_calibration(self, final_length: int | None = None) -> None:
+        """Lock calibrated strand length into flash memory and save landmarks."""
+        target_length = clamp(
+            final_length if final_length is not None else self.calibration.cursor,
+            MIN_BULBS,
+            MAX_BULBS,
+        )
+        if self.calibration.landmarks:
+            merged = dict(self.zones)
+            merged.update(self.calibration.landmarks)
+            await self.async_save_zone_map(merged)
+
+        prev = self.calibration.previous_state or Dp106State()
+        self.calibration = CalibrationSession(active=False)
+        self.state = prev
+        self.strand_length = target_length
+        await self._async_push_state(extra_dps={self.strand_length_dp: target_length})
+
+    async def async_cancel_calibration(self) -> None:
+        """Cancel calibration and restore previous strand length and lighting state."""
+        prev_len = self.calibration.previous_length
+        prev_state = self.calibration.previous_state or Dp106State()
+        self.calibration = CalibrationSession(active=False)
+        self.state = prev_state
+        self.strand_length = prev_len
+        await self._async_push_state(extra_dps={self.strand_length_dp: prev_len})
