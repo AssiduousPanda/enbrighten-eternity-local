@@ -104,27 +104,31 @@ class EnbrightenTuyaClient:
         self.ip_address = ip_address
         self.local_key = local_key
         self.port = port
+        self.protocol_version: float = TUYA_PROTOCOL_VERSION
         self._device: Any = None
         self._lock = asyncio.Lock()
         self.connected = False
         self.last_error: str | None = None
         self.last_response: dict[str, Any] | None = None
 
+    def _create_device(self, version: float) -> Any:
+        import tinytuya
+
+        dev = tinytuya.Device(
+            dev_id=self.device_id,
+            address=self.ip_address,
+            local_key=self.local_key,
+            version=version,
+        )
+        dev.set_version(version)
+        dev.set_socketPersistent(True)
+        dev.set_socketRetryLimit(2)
+        dev.set_socketTimeout(5)
+        return dev
+
     def _ensure_device(self) -> Any:
         if self._device is None:
-            import tinytuya
-
-            dev = tinytuya.BulbDevice(
-                dev_id=self.device_id,
-                address=self.ip_address,
-                local_key=self.local_key,
-                version=TUYA_PROTOCOL_VERSION,
-            )
-            dev.set_version(TUYA_PROTOCOL_VERSION)
-            dev.set_socketPersistent(True)
-            dev.set_socketRetryLimit(2)
-            dev.set_socketTimeout(5)
-            self._device = dev
+            self._device = self._create_device(self.protocol_version)
         return self._device
 
     def _check_tuya_response(self, action: str, res: Any) -> dict[str, Any]:
@@ -139,14 +143,29 @@ class EnbrightenTuyaClient:
         return res
 
     async def async_connect_and_discover(self, hass: HomeAssistant) -> dict[str, Any]:
-        """Connect over TCP 6668 and dump active datapoints 1..255."""
+        """Connect over TCP 6668, auto-probe Tuya version (3.5/3.4/3.3) on 914, and dump DPs."""
         async with self._lock:
             def _query() -> dict[str, Any]:
-                dev = self._ensure_device()
-                raw = dev.status()
-                status = self._check_tuya_response("status", raw)
-                dps = status.get("dps", {})
-                return {"raw": status, "dps": dps if isinstance(dps, dict) else {}}
+                last_err: Exception | None = None
+                for ver in (self.protocol_version, 3.4, 3.3, 3.5):
+                    dev = self._create_device(ver)
+                    try:
+                        raw = dev.status()
+                        status = self._check_tuya_response(f"status(v{ver})", raw)
+                        self.protocol_version = ver
+                        self._device = dev
+                        dps = status.get("dps", {})
+                        return {"raw": status, "dps": dps if isinstance(dps, dict) else {}}
+                    except Exception as err:
+                        last_err = err
+                        try:
+                            dev.close()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        # Only probe other versions on 914 (key/version mismatch)
+                        if "914" not in str(err):
+                            break
+                raise last_err or RuntimeError("Tuya discovery failed")
 
             try:
                 result = await hass.async_add_executor_job(_query)
@@ -366,6 +385,7 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "active_scene": self.active_scene,
             "raw_dp106": self.raw_dp106,
             "connected": self.client.connected,
+            "protocol_version": self.client.protocol_version,
             "last_error": self.client.last_error,
             "last_response": self.client.last_response,
             "discovered_dps": self.discovered_dps,
