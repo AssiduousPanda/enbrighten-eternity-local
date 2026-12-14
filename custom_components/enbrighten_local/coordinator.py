@@ -294,6 +294,7 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.active_scene: str | None = None
         self.discovered_dps: dict[str, Any] = {}
         self.custom_scenes: dict[str, dict[str, Any]] = {}
+        self.hidden_builtin_scenes: set[str] = set()
         self.zones: dict[str, list[int]] = {}
 
         self._heartbeat_task: asyncio.Task[None] | None = None
@@ -303,7 +304,11 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Load persisted scenes/zones, discover datapoints, and start heartbeat loop."""
         scenes_data = await self._scenes_store.async_load()
         if isinstance(scenes_data, dict):
-            self.custom_scenes = scenes_data
+            if "scenes" in scenes_data and isinstance(scenes_data["scenes"], dict):
+                self.custom_scenes = scenes_data["scenes"]
+                self.hidden_builtin_scenes = set(scenes_data.get("hidden", []))
+            else:
+                self.custom_scenes = scenes_data
 
         zones_data = await self._zones_store.async_load()
         if isinstance(zones_data, dict):
@@ -357,15 +362,25 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Maintain persistent TCP 6668 socket with exponential backoff and heartbeats."""
         backoff = RECONNECT_BASE_DELAY
         while not self._stop_event.is_set():
+            was_connected = self.client.connected
+            prev_dp106 = self.raw_dp106
+            prev_power = self.state.power
             try:
                 status = await self.client.async_heartbeat(self.hass)
                 dps = status.get("dps", {}) if isinstance(status, dict) else {}
                 if isinstance(dps, dict) and dps:
                     self.discovered_dps.update({str(k): v for k, v in dps.items()})
+                    if str(DP_POWER) in dps and isinstance(dps[str(DP_POWER)], bool):
+                        self.state.power = dps[str(DP_POWER)]
                     if str(DP_STATE) in dps and isinstance(dps[str(DP_STATE)], str):
                         self.raw_dp106 = dps[str(DP_STATE)]
                 backoff = RECONNECT_BASE_DELAY
-                self._publish_state()
+                if (
+                    was_connected != self.client.connected
+                    or prev_dp106 != self.raw_dp106
+                    or prev_power != self.state.power
+                ):
+                    self._publish_state()
                 await asyncio.sleep(HEARTBEAT_INTERVAL_SECONDS)
             except asyncio.CancelledError:
                 break
@@ -373,7 +388,8 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.client.connected = False
                 self.client.last_error = str(err)
                 self.client.close()
-                self._publish_state()
+                if was_connected:
+                    self._publish_state()
                 _LOGGER.debug("Socket heartbeat error (%s); reconnecting in %.1fs", err, backoff)
                 await asyncio.sleep(backoff)
                 backoff = min(RECONNECT_MAX_DELAY, backoff * 2)
@@ -412,8 +428,10 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @property
     def all_scenes(self) -> dict[str, dict[str, Any]]:
-        """Return merged built-in and user-saved scenes."""
-        merged = dict(BUILTIN_SCENES)
+        """Return merged built-in (excluding deleted/renamed) and user-saved scenes."""
+        merged = {
+            k: v for k, v in BUILTIN_SCENES.items() if k not in self.hidden_builtin_scenes
+        }
         merged.update(self.custom_scenes)
         return merged
 
@@ -662,10 +680,28 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.active_scene = scene_name
         self._publish_state()
 
-    async def async_save_scene(self, name: str, scene_data: dict[str, Any] | None = None) -> None:
+    async def _async_persist_scenes(self) -> None:
+        """Save custom scenes and hidden built-in scene list to HA storage."""
+        await self._scenes_store.async_save(
+            {
+                "scenes": self.custom_scenes,
+                "hidden": sorted(self.hidden_builtin_scenes),
+            }
+        )
+
+    async def async_save_scene(
+        self,
+        name: str,
+        category: str = "Custom",
+        scene_data: dict[str, Any] | None = None,
+    ) -> None:
         """Save a scene snapshot to .storage/enbrighten_local_scenes.json."""
-        snapshot = scene_data or {
-            "name": name,
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("Scene name cannot be empty")
+        snapshot = dict(scene_data) if scene_data else {
+            "name": clean_name,
+            "category": category or "Custom",
             "mode": "pattern" if self.active_pattern else ("kelvin" if self.state.kelvin else "hardware"),
             "effect": self.active_pattern or self.state.effect_name,
             "colors": [rgb_to_hex(c) for c in self.state.colors],
@@ -673,14 +709,89 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "brightness": self.state.brightness,
             "block_size": self.block_size,
             "kelvin": self.state.kelvin,
-            "bulb_overrides": [
-                {"index": f.index, "r": f.r, "g": f.g, "b": f.b, "brightness": f.brightness}
-                for f in (self.state.per_bulb_frames or [])
-            ],
+            "bulb_overrides": [],
         }
-        self.custom_scenes[name] = snapshot
-        self.active_scene = name
-        await self._scenes_store.async_save(self.custom_scenes)
+        snapshot["name"] = clean_name
+        snapshot.setdefault("category", category or "Custom")
+        self.hidden_builtin_scenes.discard(clean_name)
+        self.custom_scenes[clean_name] = snapshot
+        self.active_scene = clean_name
+        await self._async_persist_scenes()
+        self._publish_state()
+
+    async def async_update_scene(
+        self,
+        old_name: str,
+        new_name: str | None = None,
+        category: str | None = None,
+        effect: str | None = None,
+        colors: list[str] | None = None,
+        speed: int | None = None,
+        brightness: int | None = None,
+        block_size: int | None = None,
+        use_current: bool = False,
+    ) -> None:
+        """Edit, rename, or recategorize an existing built-in or custom scene."""
+        existing = self.all_scenes.get(old_name)
+        if not existing:
+            raise ValueError(f"Scene not found: {old_name}")
+        target_name = (new_name or old_name).strip()
+        if not target_name:
+            raise ValueError("Scene name cannot be empty")
+
+        updated = dict(existing)
+        if use_current:
+            updated.update(
+                {
+                    "mode": "pattern" if self.active_pattern else ("kelvin" if self.state.kelvin else "hardware"),
+                    "effect": self.active_pattern or self.state.effect_name,
+                    "colors": [rgb_to_hex(c) for c in self.state.colors],
+                    "speed": self.state.speed,
+                    "brightness": self.state.brightness,
+                    "block_size": self.block_size,
+                    "kelvin": self.state.kelvin,
+                }
+            )
+        updated["name"] = target_name
+        if category is not None:
+            updated["category"] = category
+        if effect is not None:
+            updated["effect"] = effect
+            if effect in (STATIC_PATTERN_ALTERNATING, STATIC_PATTERN_COLOR_BLOCKS):
+                updated["mode"] = "pattern"
+                updated["kelvin"] = None
+            else:
+                updated["mode"] = "hardware"
+                updated["kelvin"] = None
+        if colors is not None and colors:
+            updated["colors"] = colors[:6]
+        if speed is not None:
+            updated["speed"] = clamp(speed, 0, 100)
+        if brightness is not None:
+            updated["brightness"] = clamp(brightness, 1, 100)
+        if block_size is not None:
+            updated["block_size"] = clamp(block_size, 1, 4)
+
+        if target_name != old_name:
+            self.custom_scenes.pop(old_name, None)
+            if old_name in BUILTIN_SCENES:
+                self.hidden_builtin_scenes.add(old_name)
+            if self.active_scene == old_name:
+                self.active_scene = target_name
+
+        self.hidden_builtin_scenes.discard(target_name)
+        self.custom_scenes[target_name] = updated
+        await self._async_persist_scenes()
+        self._publish_state()
+
+    async def async_delete_scene(self, name: str) -> None:
+        """Delete a custom scene or hide a built-in scene persistently."""
+        self.custom_scenes.pop(name, None)
+        if name in BUILTIN_SCENES:
+            self.hidden_builtin_scenes.add(name)
+        if self.active_scene == name:
+            self.active_scene = None
+        await self._async_persist_scenes()
         self._publish_state()
 
     async def async_save_zone_map(self, zones: dict[str, list[int]]) -> None:

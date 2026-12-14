@@ -21,6 +21,7 @@ from .const import (
     PLATFORMS,
     SERVICE_CANCEL_CALIBRATION,
     SERVICE_COMMIT_CALIBRATION,
+    SERVICE_DELETE_SCENE,
     SERVICE_RUN_CUSTOM_ANIMATION,
     SERVICE_SAVE_SCENE,
     SERVICE_SAVE_ZONE_MAP,
@@ -29,6 +30,7 @@ from .const import (
     SERVICE_SET_STATIC_BLOCK_PATTERN,
     SERVICE_START_CALIBRATION,
     SERVICE_STEP_CALIBRATION,
+    SERVICE_UPDATE_SCENE,
 )
 from .coordinator import EnbrightenCoordinator
 
@@ -123,8 +125,27 @@ def _register_services(hass: HomeAssistant) -> None:
         for coord in _get_coordinators(hass):
             await coord.async_save_scene(
                 name=call.data["name"],
+                category=call.data.get("category", "Custom"),
                 scene_data=call.data.get("scene_data"),
             )
+
+    async def handle_update_scene(call: ServiceCall) -> None:
+        for coord in _get_coordinators(hass):
+            await coord.async_update_scene(
+                old_name=call.data["old_name"],
+                new_name=call.data.get("new_name"),
+                category=call.data.get("category"),
+                effect=call.data.get("effect"),
+                colors=call.data.get("colors"),
+                speed=call.data.get("speed"),
+                brightness=call.data.get("brightness"),
+                block_size=call.data.get("block_size"),
+                use_current=bool(call.data.get("use_current", False)),
+            )
+
+    async def handle_delete_scene(call: ServiceCall) -> None:
+        for coord in _get_coordinators(hass):
+            await coord.async_delete_scene(call.data["name"])
 
     async def handle_save_zone_map(call: ServiceCall) -> None:
         for coord in _get_coordinators(hass):
@@ -222,9 +243,34 @@ def _register_services(hass: HomeAssistant) -> None:
         schema=vol.Schema(
             {
                 vol.Required("name"): cv.string,
+                vol.Optional("category", default="Custom"): cv.string,
                 vol.Optional("scene_data"): dict,
             }
         ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_UPDATE_SCENE,
+        handle_update_scene,
+        schema=vol.Schema(
+            {
+                vol.Required("old_name"): cv.string,
+                vol.Optional("new_name"): cv.string,
+                vol.Optional("category"): cv.string,
+                vol.Optional("effect"): cv.string,
+                vol.Optional("colors"): list,
+                vol.Optional("speed"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+                vol.Optional("brightness"): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+                vol.Optional("block_size"): vol.All(vol.Coerce(int), vol.Range(min=1, max=4)),
+                vol.Optional("use_current", default=False): cv.boolean,
+            }
+        ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_DELETE_SCENE,
+        handle_delete_scene,
+        schema=vol.Schema({vol.Required("name"): cv.string}),
     )
     hass.services.async_register(
         DOMAIN,

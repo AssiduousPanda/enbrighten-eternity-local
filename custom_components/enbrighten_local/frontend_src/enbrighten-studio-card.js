@@ -169,6 +169,8 @@ class EnbrightenStudioCard extends HTMLElement {
     this._animTimer = null;
     this._calibrationOpen = false;
     this._saveModalOpen = false;
+    this._editSceneName = null;
+    this._confirmDeleteScene = false;
     this._editingPalette = false;
     this._lastHassFingerprint = null;
     this._isDragging = false;
@@ -228,30 +230,47 @@ class EnbrightenStudioCard extends HTMLElement {
     };
   }
 
-  _computeHassFingerprint(hass) {
-    if (!hass?.states) return "";
-    const ids = Object.values(this._resolveEntities(hass));
-    return ids
-      .map((k) => {
-        const st = hass.states[k];
-        return st ? `${k}:${st.state}:${st.last_updated}` : `${k}:none`;
-      })
-      .join("|");
+  _computeHassFingerprint(snap) {
+    const sceneKeys = Object.keys(snap.scenes || {})
+      .sort()
+      .map((k) => `${k}:${snap.scenes[k]?.category || ""}`)
+      .join(",");
+    return JSON.stringify([
+      snap.power,
+      snap.brightness,
+      snap.speed,
+      snap.blockSize,
+      snap.strandLength,
+      snap.effect,
+      snap.kelvin,
+      snap.activeScene,
+      snap.connected,
+      snap.colors,
+      sceneKeys,
+      snap.calibration?.active,
+      snap.calibration?.cursor,
+    ]);
+  }
+
+  _hasActiveInputOrModal() {
+    if (this._isDragging || this._saveModalOpen || this._editSceneName) return true;
+    const active = this.shadowRoot?.activeElement;
+    return Boolean(active && (active.tagName === "INPUT" || active.tagName === "SELECT"));
   }
 
   set hass(hass) {
     this._hass = hass;
-    const fp = this._computeHassFingerprint(hass);
+    const snap = this._snapshot();
+    const fp = this._computeHassFingerprint(snap);
     if (fp === this._lastHassFingerprint) {
       return;
     }
     this._lastHassFingerprint = fp;
-    const snap = this._snapshot();
     if (Array.isArray(snap.colors) && snap.colors.length > 0 && !this._editingPalette) {
       this._palette = snap.colors.map(sanitizeColor);
     }
     this._calibrationOpen = Boolean(snap.calibration && snap.calibration.active);
-    if (this._isDragging) {
+    if (this._hasActiveInputOrModal()) {
       this._pendingRender = true;
       return;
     }
@@ -592,11 +611,14 @@ class EnbrightenStudioCard extends HTMLElement {
           })
           .join("");
         return `
-          <button class="scene-tile ${isActive ? "active" : ""}" data-scene="${safeName}">
-            <span class="scene-pucks">${pucks}</span>
+          <div class="scene-tile ${isActive ? "active" : ""}" data-scene="${safeName}" role="button" tabindex="0">
+            <div class="scene-tile-top">
+              <span class="scene-pucks">${pucks}</span>
+              <button class="scene-edit-btn" data-edit-scene="${safeName}" title="Edit, rename, or delete scene" aria-label="Edit ${safeName}">✎</button>
+            </div>
             <span class="scene-name">${safeName}</span>
             <span class="scene-meta">${detail}</span>
-          </button>
+          </div>
         `;
       })
       .join("");
@@ -792,6 +814,7 @@ class EnbrightenStudioCard extends HTMLElement {
           overflow-y: auto;
         }
         .scene-tile {
+          position: relative;
           display: flex;
           flex-direction: column;
           gap: 6px;
@@ -803,7 +826,29 @@ class EnbrightenStudioCard extends HTMLElement {
           cursor: pointer;
           text-align: left;
           font-family: inherit;
+          box-sizing: border-box;
           transition: border-color 150ms ease, background-color 150ms ease;
+        }
+        .scene-tile-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        .scene-edit-btn {
+          border: none;
+          background: transparent;
+          color: var(--eb-text-sec);
+          cursor: pointer;
+          padding: 2px 5px;
+          border-radius: 6px;
+          font-size: 0.85rem;
+          line-height: 1;
+          flex-shrink: 0;
+        }
+        .scene-edit-btn:hover {
+          background: var(--eb-divider);
+          color: var(--eb-text);
         }
         .scene-tile.active {
           border-color: var(--eb-primary);
@@ -1094,14 +1139,59 @@ class EnbrightenStudioCard extends HTMLElement {
           ? `<div class="modal-backdrop">
               <div class="modal">
                 <h3>Save current scene</h3>
-                <p>Snapshot the active mode, palette, speed, dimming, block size, and per-bulb overrides into your scenes grid.</p>
-                <input id="input-scene-name" type="text" placeholder="e.g. Autumn Porch" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--eb-divider);background:var(--eb-well-bg);color:var(--eb-text);font-family:inherit;box-sizing:border-box;" />
+                <p>Snapshot the active mode, palette, speed, dimming, and block size into your scenes grid.</p>
+                <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+                  <input id="input-scene-name" type="text" placeholder="e.g. Autumn Porch" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--eb-divider);background:var(--eb-well-bg);color:var(--eb-text);font-family:inherit;box-sizing:border-box;" />
+                  <select id="select-scene-cat" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--eb-divider);background:var(--eb-well-bg);color:var(--eb-text);font-family:inherit;box-sizing:border-box;">
+                    <option value="Custom">Category: Custom</option>
+                    <option value="Architectural">Category: Architectural</option>
+                    <option value="Holidays">Category: Holidays</option>
+                    <option value="Seasons">Category: Seasons</option>
+                    <option value="Celebration">Category: Celebration</option>
+                  </select>
+                </div>
                 <div class="step-row" style="justify-content:flex-end;">
                   <button class="btn" id="btn-save-cancel">Cancel</button>
                   <button class="btn primary" id="btn-save-confirm">Save scene</button>
                 </div>
               </div>
             </div>`
+          : ""
+      }
+
+      ${
+        this._editSceneName && snap.scenes?.[this._editSceneName]
+          ? (() => {
+              const sc = snap.scenes[this._editSceneName];
+              const curCat = sc.category || "Custom";
+              const catOpts = ["Architectural", "Holidays", "Seasons", "Celebration", "Custom"]
+                .map((c) => `<option value="${c}" ${curCat === c ? "selected" : ""}>Category: ${c}</option>`)
+                .join("");
+              return `<div class="modal-backdrop">
+                <div class="modal">
+                  <h3>Edit scene</h3>
+                  <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0 14px;">
+                    <input id="edit-scene-name" type="text" value="${escapeHtml(sc.name)}" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--eb-divider);background:var(--eb-well-bg);color:var(--eb-text);font-family:inherit;box-sizing:border-box;" />
+                    <select id="edit-scene-cat" style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--eb-divider);background:var(--eb-well-bg);color:var(--eb-text);font-family:inherit;box-sizing:border-box;">
+                      ${catOpts}
+                    </select>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:0.875rem;color:var(--eb-text-sec);cursor:pointer;">
+                      <input type="checkbox" id="edit-use-current" />
+                      <span>Overwrite colors, effect &amp; speed with current lights</span>
+                    </label>
+                  </div>
+                  <div class="step-row" style="justify-content:space-between;align-items:center;">
+                    <button class="btn" id="btn-edit-delete" style="color:var(--error-color,#db4437);border-color:var(--error-color,#db4437);">
+                      ${this._confirmDeleteScene ? "Confirm delete?" : "Delete"}
+                    </button>
+                    <div style="display:flex;gap:8px;">
+                      <button class="btn" id="btn-edit-cancel">Cancel</button>
+                      <button class="btn primary" id="btn-edit-save">Save</button>
+                    </div>
+                  </div>
+                </div>
+              </div>`;
+            })()
           : ""
       }
     `;
@@ -1343,18 +1433,73 @@ class EnbrightenStudioCard extends HTMLElement {
       this._render();
     });
 
+    root.querySelectorAll(".scene-edit-btn").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._editSceneName = el.dataset.editScene;
+        this._confirmDeleteScene = false;
+        this._render();
+      });
+    });
+
     root.getElementById("btn-save-cancel")?.addEventListener("click", () => {
       this._saveModalOpen = false;
+      this._pendingRender = false;
       this._render();
     });
 
     root.getElementById("btn-save-confirm")?.addEventListener("click", () => {
       const input = root.getElementById("input-scene-name");
+      const catSel = root.getElementById("select-scene-cat");
       const name = input?.value?.trim();
+      const category = catSel?.value || "Custom";
       if (name) {
-        this._callService("enbrighten_local", "save_scene", { name });
+        this._callService("enbrighten_local", "save_scene", { name, category });
       }
       this._saveModalOpen = false;
+      this._pendingRender = false;
+      this._render();
+    });
+
+    root.getElementById("btn-edit-cancel")?.addEventListener("click", () => {
+      this._editSceneName = null;
+      this._confirmDeleteScene = false;
+      this._pendingRender = false;
+      this._render();
+    });
+
+    root.getElementById("btn-edit-delete")?.addEventListener("click", () => {
+      if (!this._confirmDeleteScene) {
+        this._confirmDeleteScene = true;
+        this._render();
+        return;
+      }
+      const target = this._editSceneName;
+      this._editSceneName = null;
+      this._confirmDeleteScene = false;
+      this._pendingRender = false;
+      if (target) {
+        this._callService("enbrighten_local", "delete_scene", { name: target });
+      }
+      this._render();
+    });
+
+    root.getElementById("btn-edit-save")?.addEventListener("click", () => {
+      const oldName = this._editSceneName;
+      const newName = root.getElementById("edit-scene-name")?.value?.trim();
+      const category = root.getElementById("edit-scene-cat")?.value || "Custom";
+      const useCurrent = Boolean(root.getElementById("edit-use-current")?.checked);
+      this._editSceneName = null;
+      this._confirmDeleteScene = false;
+      this._pendingRender = false;
+      if (oldName && newName) {
+        this._callService("enbrighten_local", "update_scene", {
+          old_name: oldName,
+          new_name: newName,
+          category,
+          use_current: useCurrent,
+        });
+      }
       this._render();
     });
   }

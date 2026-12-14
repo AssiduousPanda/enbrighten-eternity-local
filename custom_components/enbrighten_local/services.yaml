@@ -167,11 +167,96 @@ save_scene:
       required: true
       selector:
         text:
+    category:
+      name: Category
+      required: false
+      default: Custom
+      selector:
+        select:
+          options:
+            - Architectural
+            - Holidays
+            - Seasons
+            - Celebration
+            - Custom
     scene_data:
       name: Optional Scene Payload Override
       required: false
       selector:
         object:
+
+update_scene:
+  name: Update Scene
+  description: Edit, rename, recategorize, or overwrite an existing scene with current light settings.
+  fields:
+    old_name:
+      name: Existing Scene Name
+      required: true
+      selector:
+        text:
+    new_name:
+      name: New Scene Name
+      required: false
+      selector:
+        text:
+    category:
+      name: Category
+      required: false
+      selector:
+        select:
+          options:
+            - Architectural
+            - Holidays
+            - Seasons
+            - Celebration
+            - Custom
+    effect:
+      name: Effect
+      required: false
+      selector:
+        text:
+    colors:
+      name: Colors (1-6 Hex RGB)
+      required: false
+      selector:
+        object:
+    speed:
+      name: Speed (0-100)
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 100
+    brightness:
+      name: Brightness (1-100)
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 100
+    block_size:
+      name: Block Size (1-4)
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 4
+    use_current:
+      name: Overwrite with Current Light Settings
+      required: false
+      default: false
+      selector:
+        boolean:
+
+delete_scene:
+  name: Delete Scene
+  description: Delete a custom scene or hide a built-in scene persistently.
+  fields:
+    name:
+      name: Scene Name
+      required: true
+      selector:
+        text:
 
 save_zone_map:
   name: Save Zone Map

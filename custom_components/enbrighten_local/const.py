@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "enbrighten_local"
-VERSION = "0.0.9"
+VERSION = "0.0.10"
 PLATFORMS = ["light", "number", "select", "sensor"]
 
 # Network & Tuya LAN Protocol v3.5
@@ -180,6 +180,8 @@ SERVICE_SET_STATIC_BLOCK_PATTERN = "set_static_block_pattern"
 SERVICE_SET_PER_BULB_FRAME = "set_per_bulb_frame"
 SERVICE_RUN_CUSTOM_ANIMATION = "run_custom_animation"
 SERVICE_SAVE_SCENE = "save_scene"
+SERVICE_UPDATE_SCENE = "update_scene"
+SERVICE_DELETE_SCENE = "delete_scene"
 SERVICE_SAVE_ZONE_MAP = "save_zone_map"
 SERVICE_START_CALIBRATION = "start_calibration"
 SERVICE_STEP_CALIBRATION = "step_calibration"
