@@ -192,7 +192,14 @@ def encode_dp106(state: Dp106State) -> str:
     elif state.kelvin is not None:
         wrgb_list = [kelvin_to_wrgb(state.kelvin)]
     elif state.colors:
-        wrgb_list = [(0, clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255)) for r, g, b in state.colors[:MAX_COLORS]]
+        wrgb_list = []
+        for r, g, b in state.colors[:MAX_COLORS]:
+            cr, cg, cb = clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255)
+            # Use dedicated W diode for pure white (#FFFFFF) instead of washed-out RGB white
+            if cr >= 250 and cg >= 250 and cb >= 250:
+                wrgb_list.append(WHITE_POINTS[3000])
+            else:
+                wrgb_list.append((0, cr, cg, cb))
     else:
         wrgb_list = [(255, 0, 0, 0)]
 

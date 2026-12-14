@@ -211,17 +211,27 @@ class EnbrightenStudioCard extends HTMLElement {
     }
   }
 
+  _resolveEntities(hass = this._hass) {
+    const states = hass?.states || {};
+    const find = (preferred, prefix, mustContain) => {
+      if (preferred && states[preferred]) return preferred;
+      const keys = Object.keys(states).filter((k) => k.startsWith(prefix));
+      return keys.find((k) => k.includes(mustContain)) || keys.find((k) => k.includes("eternity")) || preferred;
+    };
+    return {
+      light: find(this._config.entity, "light.", "eternity"),
+      speed: find(this._config.speed_entity, "number.", "speed"),
+      blockSize: find(this._config.block_size_entity, "number.", "block_size"),
+      strandLength: find(this._config.strand_length_entity, "number.", "strand_length"),
+      scene: find(this._config.scene_entity, "select.", "scene"),
+      diagnostics: find(this._config.diagnostics_entity, "sensor.", "diagnostics"),
+    };
+  }
+
   _computeHassFingerprint(hass) {
     if (!hass?.states) return "";
-    const keys = [
-      this._config.entity,
-      this._config.speed_entity,
-      this._config.block_size_entity,
-      this._config.strand_length_entity,
-      this._config.scene_entity,
-      this._config.diagnostics_entity,
-    ];
-    return keys
+    const ids = Object.values(this._resolveEntities(hass));
+    return ids
       .map((k) => {
         const st = hass.states[k];
         return st ? `${k}:${st.state}:${st.last_updated}` : `${k}:none`;
@@ -250,15 +260,17 @@ class EnbrightenStudioCard extends HTMLElement {
 
   _snapshot() {
     const hass = this._hass;
-    const light = hass?.states?.[this._config.entity];
-    const speedState = hass?.states?.[this._config.speed_entity];
-    const blockState = hass?.states?.[this._config.block_size_entity];
-    const lengthState = hass?.states?.[this._config.strand_length_entity];
-    const sceneState = hass?.states?.[this._config.scene_entity];
-    const diag = hass?.states?.[this._config.diagnostics_entity];
+    const ids = this._resolveEntities(hass);
+    const light = hass?.states?.[ids.light];
+    const speedState = hass?.states?.[ids.speed];
+    const blockState = hass?.states?.[ids.blockSize];
+    const lengthState = hass?.states?.[ids.strandLength];
+    const sceneState = hass?.states?.[ids.scene];
+    const diag = hass?.states?.[ids.diagnostics];
     const attrs = diag?.attributes || {};
 
     return {
+      ids,
       power: light ? light.state === "on" : false,
       brightness:
         typeof attrs.brightness === "number"
@@ -297,7 +309,10 @@ class EnbrightenStudioCard extends HTMLElement {
 
   _callService(domain, service, data = {}) {
     if (!this._hass) return;
-    this._hass.callService(domain, service, data);
+    Promise.resolve(this._hass.callService(domain, service, data)).catch((err) => {
+      // Surface service failures in console for troubleshooting
+      console.error(`[enbrighten-studio-card] ${domain}.${service} failed:`, err);
+    });
   }
 
   _toggleSection(key) {
@@ -980,8 +995,13 @@ class EnbrightenStudioCard extends HTMLElement {
                       </div>
                     </div>
                     <div class="row">
-                      <label><span>Pucks per block</span><strong>${snap.blockSize}</strong></label>
-                      <input id="slider-block" type="range" min="1" max="20" value="${snap.blockSize}" />
+                      <label>Pucks per block</label>
+                      <div class="segmented">
+                        <button class="${snap.blockSize === 1 ? "active" : ""}" data-block="1">1</button>
+                        <button class="${snap.blockSize === 2 ? "active" : ""}" data-block="2" ${this._palette.length > 3 ? "disabled title='Max 3 colors for 2-puck blocks'" : ""}>2</button>
+                        <button class="${snap.blockSize === 3 ? "active" : ""}" data-block="3" ${this._palette.length > 2 ? "disabled title='Max 2 colors for 3-puck blocks'" : ""}>3</button>
+                        <button class="${snap.blockSize === 4 ? "active" : ""}" data-block="4">4</button>
+                      </div>
                     </div>
                     ${activeDesc ? `<div class="effect-desc">${activeDesc}</div>` : ""}
                     <div class="effects-grid">${effectsHtml}</div>
@@ -1097,7 +1117,7 @@ class EnbrightenStudioCard extends HTMLElement {
     const root = this.shadowRoot;
     root.getElementById("btn-power")?.addEventListener("click", () => {
       this._callService("light", snap.power ? "turn_off" : "turn_on", {
-        entity_id: this._config.entity,
+        entity_id: snap.ids.light,
       });
     });
 
@@ -1126,7 +1146,7 @@ class EnbrightenStudioCard extends HTMLElement {
     root.querySelectorAll(".scene-tile").forEach((el) => {
       el.addEventListener("click", () => {
         this._callService("select", "select_option", {
-          entity_id: this._config.scene_entity,
+          entity_id: snap.ids.scene,
           option: el.dataset.scene,
         });
       });
@@ -1164,21 +1184,21 @@ class EnbrightenStudioCard extends HTMLElement {
 
     bindSlider("slider-dim", (pct) => {
       this._callService("light", "turn_on", {
-        entity_id: this._config.entity,
+        entity_id: snap.ids.light,
         brightness: Math.round((pct / 100) * 255),
       });
     });
 
     bindSlider("slider-speed", (val) => {
       this._callService("number", "set_value", {
-        entity_id: this._config.speed_entity,
+        entity_id: snap.ids.speed,
         value: val,
       });
     });
 
     root.getElementById("btn-alternating")?.addEventListener("click", () => {
       this._callService("enbrighten_local", "set_static_block_pattern", {
-        entity_id: this._config.entity,
+        entity_id: snap.ids.light,
         colors: this._palette,
         block_size: 1,
         brightness: snap.brightness,
@@ -1187,24 +1207,29 @@ class EnbrightenStudioCard extends HTMLElement {
 
     root.getElementById("btn-color-blocks")?.addEventListener("click", () => {
       this._callService("enbrighten_local", "set_static_block_pattern", {
-        entity_id: this._config.entity,
+        entity_id: snap.ids.light,
         colors: this._palette,
-        block_size: Math.max(2, snap.blockSize || 2),
+        block_size: snap.blockSize >= 2 ? snap.blockSize : 4,
         brightness: snap.brightness,
       });
     });
 
-    bindSlider("slider-block", (val) => {
-      this._callService("number", "set_value", {
-        entity_id: this._config.block_size_entity,
-        value: val,
+    root.querySelectorAll("[data-block]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const size = Number(el.dataset.block);
+        this._callService("enbrighten_local", "set_static_block_pattern", {
+          entity_id: snap.ids.light,
+          colors: this._palette,
+          block_size: size,
+          brightness: snap.brightness,
+        });
       });
     });
 
     root.querySelectorAll("[data-fx]").forEach((el) => {
       el.addEventListener("click", () => {
         this._callService("enbrighten_local", "set_hardware_scene", {
-          entity_id: this._config.entity,
+          entity_id: snap.ids.light,
           effect: el.dataset.fx,
           colors: this._palette,
           speed: snap.speed,
@@ -1216,7 +1241,7 @@ class EnbrightenStudioCard extends HTMLElement {
     root.querySelectorAll("[data-kelvin]").forEach((el) => {
       el.addEventListener("click", () => {
         this._callService("light", "turn_on", {
-          entity_id: this._config.entity,
+          entity_id: snap.ids.light,
           color_temp_kelvin: Number(el.dataset.kelvin),
         });
       });

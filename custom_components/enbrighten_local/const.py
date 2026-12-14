@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "enbrighten_local"
-VERSION = "0.0.8"
+VERSION = "0.0.9"
 PLATFORMS = ["light", "number", "select", "sensor"]
 
 # Network & Tuya LAN Protocol v3.5
@@ -133,21 +133,20 @@ BUILTIN_SCENES: dict[str, dict] = {
     "Daylight 5000K": _scene("Daylight 5000K", "Architectural", "kelvin", "Solid", ["#FFF3E6"], 0, 90, 1, 5000),
     "Cool White 6000K": _scene("Cool White 6000K", "Architectural", "kelvin", "Solid", ["#E8F1FF"], 0, 90, 1, 6000),
     # Holidays (Christmas, Winter, & Seasonal Holidays)
-    "Classic Christmas": _scene("Classic Christmas", "Holidays", "pattern", STATIC_PATTERN_ALTERNATING, ["#DC2626", "#16A34A", "#FFF8E7"], 0, 90, 1),
-    "Candy Cane": _scene("Candy Cane", "Holidays", "pattern", STATIC_PATTERN_ALTERNATING, ["#FF1E1E", "#FFFFFF"], 0, 85, 2),
-    "Santa's Helper": _scene("Santa's Helper", "Holidays", "hardware", "Chase", ["#DC2626", "#16A34A", "#FACC15", "#FFFFFF"], 45, 90, 1),
-    "Winter Wonderland": _scene("Winter Wonderland", "Holidays", "hardware", "Twinkle", ["#38BDF8", "#BAE6FD", "#FFFFFF"], 35, 85, 1),
-    "Blue Icicle": _scene("Blue Icicle", "Holidays", "hardware", "Shimmer", ["#0077FF", "#66D9FF", "#E6F7FF"], 35, 80, 1),
-    "North Pole": _scene("North Pole", "Holidays", "hardware", "Wave Chase", ["#EF4444", "#FFFFFF", "#22C55E"], 50, 90, 2),
-    "Silent Night": _scene("Silent Night", "Holidays", "hardware", "Drift", ["#1E3A8A", "#60A5FA", "#FEF3C7"], 25, 75, 1),
-    "Evergreen & Gold": _scene("Evergreen & Gold", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#15803D", "#F59E0B"], 0, 85, 2),
-    "Frostbite": _scene("Frostbite", "Holidays", "hardware", "Fade Melt", ["#0284C7", "#67E8F9", "#F0F9FF"], 30, 85, 1),
-    # Holidays
-    "Halloween Spooky": _scene("Halloween Spooky", "Holidays", "hardware", "Pulse", ["#F97316", "#7E22CE", "#22C55E"], 40, 90, 1),
-    "Trick or Treat": _scene("Trick or Treat", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#F97316", "#6B21A8"], 0, 90, 2),
-    "Haunted Storm": _scene("Haunted Storm", "Holidays", "hardware", "Thunderstorm", ["#4C1D95", "#F97316", "#FFFFFF"], 60, 95, 1),
-    "Fourth of July": _scene("Fourth of July", "Holidays", "hardware", "Wave Chase", ["#DC2626", "#FFFFFF", "#2563EB"], 55, 95, 2),
-    "Patriotic Static": _scene("Patriotic Static", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#DC2626", "#FFFFFF", "#1D4ED8"], 0, 90, 2),
+    "Classic Christmas": _scene("Classic Christmas", "Holidays", "pattern", STATIC_PATTERN_ALTERNATING, ["#FF0000", "#00FF00", "#FFFFFF"], 0, 90, 1),
+    "Candy Cane": _scene("Candy Cane", "Holidays", "pattern", STATIC_PATTERN_ALTERNATING, ["#FF0000", "#FFFFFF"], 0, 85, 1),
+    "Santa's Helper": _scene("Santa's Helper", "Holidays", "hardware", "Chase", ["#FF0000", "#00FF00", "#FFFF00", "#FFFFFF"], 45, 90, 1),
+    "Winter Wonderland": _scene("Winter Wonderland", "Holidays", "hardware", "Twinkle", ["#0088FF", "#66D9FF", "#FFFFFF"], 35, 85, 1),
+    "Blue Icicle": _scene("Blue Icicle", "Holidays", "hardware", "Shimmer", ["#0044FF", "#00AAFF", "#FFFFFF"], 35, 80, 1),
+    "North Pole": _scene("North Pole", "Holidays", "hardware", "Wave Chase", ["#FF0000", "#FFFFFF", "#00FF00"], 50, 90, 4),
+    "Silent Night": _scene("Silent Night", "Holidays", "hardware", "Drift", ["#0011AA", "#0077FF", "#FFD700"], 25, 75, 1),
+    "Evergreen & Gold": _scene("Evergreen & Gold", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#00AA00", "#FFAA00"], 0, 85, 4),
+    "Frostbite": _scene("Frostbite", "Holidays", "hardware", "Fade Melt", ["#0077FF", "#00E5FF", "#FFFFFF"], 30, 85, 1),
+    "Halloween Spooky": _scene("Halloween Spooky", "Holidays", "hardware", "Pulse", ["#FF5500", "#8800FF", "#00FF00"], 40, 90, 1),
+    "Trick or Treat": _scene("Trick or Treat", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#FF5500", "#8800FF"], 0, 90, 4),
+    "Haunted Storm": _scene("Haunted Storm", "Holidays", "hardware", "Thunderstorm", ["#5500FF", "#FF5500", "#FFFFFF"], 60, 95, 1),
+    "Fourth of July": _scene("Fourth of July", "Holidays", "hardware", "Wave Chase", ["#FF0000", "#FFFFFF", "#0000FF"], 55, 95, 4),
+    "Patriotic Static": _scene("Patriotic Static", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#FF0000", "#FFFFFF", "#0000FF"], 0, 90, 4),
     "Valentine's Glow": _scene("Valentine's Glow", "Holidays", "hardware", "Fade Melt", ["#E11D48", "#FB7185", "#FBCFE8"], 30, 85, 1),
     "St. Patrick's Day": _scene("St. Patrick's Day", "Holidays", "hardware", "Shimmer", ["#15803D", "#4ADE80", "#FACC15"], 40, 90, 1),
     "Easter Pastel": _scene("Easter Pastel", "Holidays", "hardware", "Drift", ["#F9A8D4", "#A5F3FC", "#FEF08A", "#C4B5FD"], 30, 85, 1),

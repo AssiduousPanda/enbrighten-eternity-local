@@ -66,10 +66,10 @@ class EnbrightenSpeedNumber(_BaseEnbrightenNumber):
 
 
 class EnbrightenBlockSizeNumber(_BaseEnbrightenNumber):
-    """Pucks per color block (1..20) for Alternating and Color Blocks modes."""
+    """Pucks per color block (1..4) for Alternating and Color Blocks modes."""
 
-    _attr_native_min_value = MIN_BLOCK_SIZE
-    _attr_native_max_value = MAX_BLOCK_SIZE
+    _attr_native_min_value = 1
+    _attr_native_max_value = 4
     _attr_native_step = 1
     _attr_native_unit_of_measurement = "pucks"
     _attr_icon = "mdi:view-grid-outline"

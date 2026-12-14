@@ -49,6 +49,7 @@ from .protocol_dp106 import (
     MODE_KELVIN,
     MODE_PER_BULB,
     MODE_SCENE,
+    WHITE_POINTS,
     BulbFrame,
     Dp106State,
     clamp,
@@ -123,7 +124,7 @@ class EnbrightenTuyaClient:
         dev.set_version(version)
         dev.set_socketPersistent(True)
         dev.set_socketRetryLimit(1)
-        dev.set_socketTimeout(2)
+        dev.set_socketTimeout(4)
         return dev
 
     def _ensure_device(self) -> Any:
@@ -227,12 +228,19 @@ class EnbrightenTuyaClient:
             return result
 
     async def async_heartbeat(self, hass: HomeAssistant) -> dict[str, Any]:
-        """Send a single status poll/keepalive on the persistent socket."""
+        """Send a status poll/keepalive, retrying once on stale persistent socket."""
         async with self._lock:
             def _hb() -> dict[str, Any]:
-                dev = self._ensure_device()
-                raw = dev.status()
-                return self._check_tuya_response("heartbeat/status", raw)
+                try:
+                    dev = self._ensure_device()
+                    raw = dev.status()
+                    return self._check_tuya_response("heartbeat/status", raw)
+                except Exception:
+                    # Stale persistent TCP socket: reset and retry once before failing
+                    self.close()
+                    dev = self._ensure_device()
+                    raw = dev.status()
+                    return self._check_tuya_response("heartbeat/status", raw)
 
             result = await hass.async_add_executor_job(_hb)
             self.connected = True
@@ -517,10 +525,10 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         brightness: int | None = None,
         bulb_mask: list[int] | None = None,
     ) -> None:
-        """Push a static Alternating (block_size=1) or Blocking (block_size>1) pattern at speed 0."""
+        """Push a static 1, 2, 3, or 4 puck block pattern via dp106 color-slot duplication or Blocking."""
         await self.animator.stop()
         parsed_colors = [hex_to_rgb(c) if isinstance(c, str) else c for c in colors[:6]]
-        self.block_size = clamp(block_size, MIN_BLOCK_SIZE, MAX_BLOCK_SIZE)
+        self.block_size = clamp(block_size, 1, 4)
         self.active_pattern = (
             STATIC_PATTERN_ALTERNATING if self.block_size == 1 else STATIC_PATTERN_COLOR_BLOCKS
         )
@@ -533,15 +541,30 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             brightness=bright,
             bulb_mask=bulb_mask,
         )
-        # Hardware renders Solid (0x00) for alternating 1-puck palette or Blocking (0x0c) at speed 0
-        effect_name = "Solid" if self.block_size == 1 else "Blocking"
+
+        if self.block_size == 2:
+            effect_name = "Solid"
+            wire_rgb = [c for c in parsed_colors[:3] for _ in range(2)]
+        elif self.block_size == 3:
+            effect_name = "Solid"
+            wire_rgb = [c for c in parsed_colors[:2] for _ in range(3)]
+        elif self.block_size == 4:
+            effect_name = "Blocking"
+            wire_rgb = parsed_colors[:6]
+        else:
+            effect_name = "Solid"
+            wire_rgb = parsed_colors[:6]
+
         self.state.power = True
         self.state.mode = MODE_PER_BULB
         self.state.effect_id = HARDWARE_EFFECTS[effect_name]
         self.state.speed = 0
         self.state.brightness = bright
         self.state.kelvin = None
-        self.state.wrgb_colors = None
+        self.state.wrgb_colors = [
+            WHITE_POINTS[3000] if (r >= 250 and g >= 250 and b >= 250) else (0, r, g, b)
+            for r, g, b in wire_rgb
+        ]
         self.state.scene_id = None
         self.state.colors = parsed_colors
         self.state.bulb_mask = bulb_mask
