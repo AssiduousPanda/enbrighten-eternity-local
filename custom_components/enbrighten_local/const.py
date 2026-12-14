@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "enbrighten_local"
-VERSION = "0.0.5"
+VERSION = "0.0.6"
 PLATFORMS = ["light", "number", "select", "sensor"]
 
 # Network & Tuya LAN Protocol v3.5

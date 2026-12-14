@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import io
 import json
 from pathlib import Path
@@ -12,6 +13,7 @@ import time
 from typing import Any
 from urllib import parse as urllib_parse
 from urllib import request as urllib_request
+import uuid
 
 GHCR_TOKEN_URL = (
     "https://ghcr.io/token?service=ghcr.io&scope=repository:ctrought/enbrighten2mqtt:pull"
@@ -20,16 +22,32 @@ GHCR_MANIFEST_URL = "https://ghcr.io/v2/ctrought/enbrighten2mqtt/manifests/lates
 GHCR_MANIFEST_BASE = "https://ghcr.io/v2/ctrought/enbrighten2mqtt/manifests"
 GHCR_BLOBS_BASE = "https://ghcr.io/v2/ctrought/enbrighten2mqtt/blobs"
 
-COUNTRY_ENDPOINTS = {
-    "1": "https://a1.tuyaus.com/api.json",
-    "44": "https://a1.tuyaeu.com/api.json",
-    "49": "https://a1.tuyaeu.com/api.json",
-    "33": "https://a1.tuyaeu.com/api.json",
-    "86": "https://a1.tuyacn.com/api.json",
-    "91": "https://a1.tuyain.com/api.json",
-}
+SIGN_KEYS = frozenset(
+    {
+        "a", "v", "lat", "lon", "lang", "deviceId", "appVersion", "ttid",
+        "isH5", "h5Token", "os", "clientId", "postData", "time", "requestId",
+        "et", "n4h5", "sid", "chKey", "sp",
+    }
+)
 
-DEFAULT_OEM_ENDPOINT = "https://a1.tuyaus.com/api.json"
+_DEVICE_LIST_APIS = (
+    ("m.life.my.group.device.list", "2.2", lambda gid: {"gid": gid}),
+    ("m.life.app.smart.local.device.list", "1.1", lambda gid: {"homeId": gid, "groupType": "homeGroup"}),
+    ("thing.m.location.dashboard.list", "3.1", lambda gid: {"gid": gid, "limit": 100, "options": "{}", "lat": "0", "lon": "0"}),
+)
+
+
+class _NoAuthRedirectHandler(urllib_request.HTTPRedirectHandler):
+    """Strip Authorization header when following cross-origin CDN redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is not None and "Authorization" in new_req.headers:
+            del new_req.headers["Authorization"]
+        return new_req
+
+
+_OPENER = urllib_request.build_opener(_NoAuthRedirectHandler())
 
 
 def _bootstrap_oem_credentials_sync(target_path: Path) -> dict[str, Any]:
@@ -37,7 +55,7 @@ def _bootstrap_oem_credentials_sync(target_path: Path) -> dict[str, Any]:
     if target_path.exists():
         return json.loads(target_path.read_text(encoding="utf-8"))
 
-    with urllib_request.urlopen(GHCR_TOKEN_URL, timeout=15) as resp:  # noqa: S310
+    with _OPENER.open(GHCR_TOKEN_URL, timeout=15) as resp:  # noqa: S310
         tok_data = json.loads(resp.read().decode("utf-8"))
     token = tok_data["token"]
     headers = {
@@ -49,25 +67,32 @@ def _bootstrap_oem_credentials_sync(target_path: Path) -> dict[str, Any]:
     }
 
     req = urllib_request.Request(GHCR_MANIFEST_URL, headers=headers)
-    with urllib_request.urlopen(req, timeout=15) as resp:  # noqa: S310
+    with _OPENER.open(req, timeout=15) as resp:  # noqa: S310
         manifest = json.loads(resp.read().decode("utf-8"))
 
     if "manifests" in manifest:
-        digest = manifest["manifests"][0]["digest"]
+        candidates = [
+            m
+            for m in manifest["manifests"]
+            if (m.get("platform") or {}).get("os") == "linux"
+        ] or manifest["manifests"]
+        digest = candidates[0]["digest"]
         headers["Accept"] = (
             "application/vnd.oci.image.manifest.v1+json, "
             "application/vnd.docker.distribution.manifest.v2+json"
         )
         m_req = urllib_request.Request(f"{GHCR_MANIFEST_BASE}/{digest}", headers=headers)
-        with urllib_request.urlopen(m_req, timeout=15) as resp:  # noqa: S310
+        with _OPENER.open(m_req, timeout=15) as resp:  # noqa: S310
             manifest = json.loads(resp.read().decode("utf-8"))
 
-    for layer in manifest.get("layers", []):
+    # Search smallest layers first so we hit the tiny app layer in <1s without pulling base OS layers
+    layers = sorted(manifest.get("layers", []), key=lambda layer: layer.get("size", 10**9))
+    for layer in layers:
         blob_req = urllib_request.Request(
             f"{GHCR_BLOBS_BASE}/{layer['digest']}",
             headers={"Authorization": f"Bearer {token}"},
         )
-        with urllib_request.urlopen(blob_req, timeout=30) as resp:  # noqa: S310
+        with _OPENER.open(blob_req, timeout=30) as resp:  # noqa: S310
             blob_bytes = resp.read()
         try:
             with tarfile.open(fileobj=io.BytesIO(blob_bytes), mode="r:gz") as tf:
@@ -86,80 +111,120 @@ def _bootstrap_oem_credentials_sync(target_path: Path) -> dict[str, Any]:
     raise RuntimeError("Unable to locate secrets/oem.json in container registry layers.")
 
 
-def _sign_tuya_mobile_params(params: dict[str, str], secret: str) -> str:
-    """Compute Tuya mobile OEM API MD5 signature over sorted key=val pairs."""
-    ordered = sorted((k, v) for k, v in params.items() if v != "")
-    joined = "||".join(f"{k}={v}" for k, v in ordered)
-    return hashlib.md5(f"{joined}||{secret}".encode("utf-8")).hexdigest()  # noqa: S324
+def _post_data_sign(post_data: str) -> str:
+    """Compute ThingApiSignManager swapped MD5 hex of postData."""
+    s = hashlib.md5(post_data.encode("utf-8")).hexdigest()  # noqa: S324
+    return s[8:16] + s[0:8] + s[24:32] + s[16:24]
 
 
-def _rsa_encrypt_pkcs1(plaintext: bytes, modulus_int: int, exponent_int: int) -> str:
-    """RSA-PKCS1v15 encrypt password using Tuya token public key."""
+def _sign_tuya_oem_request(params: dict[str, str], hmac_key: str) -> str:
+    """Compute Thing SDK 6.11.0 HMAC-SHA256 signature over sorted SIGN_KEYS."""
+    parts: list[str] = []
+    for key in sorted(params.keys()):
+        if key not in SIGN_KEYS:
+            continue
+        val = params[key]
+        if val is None or val == "":
+            continue
+        if key == "postData":
+            val = _post_data_sign(str(val))
+        parts.append(f"{key}={val}")
+    sts = "||".join(parts)
+    return hmac.new(hmac_key.encode("utf-8"), sts.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _rsa_encrypt_pkcs1(plaintext: str, public_key_dec: str, exponent_dec: str) -> str:
+    """RSA-PKCS1v15 encrypt using base-10 decimal modulus/exponent from username.token.get."""
     from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-    pub_numbers = rsa.RSAPublicNumbers(e=exponent_int, n=modulus_int)
-    pub_key = pub_numbers.public_key()
-    cipher = pub_key.encrypt(plaintext, padding.PKCS1v15())
+    n = int(public_key_dec, 10)
+    e = int(exponent_dec, 10)
+    pub_key = rsa.RSAPublicNumbers(e=e, n=n).public_key()
+    cipher = pub_key.encrypt(plaintext.encode("utf-8"), padding.PKCS1v15())
     return cipher.hex()
 
 
-def _tuya_mobile_post(
-    endpoint: str,
+def _tuya_oem_call(
+    host: str,
     action: str,
     version: str,
     client_id: str,
-    secret: str,
-    post_data: dict[str, Any] | None = None,
+    hmac_key: str,
+    ttid: str,
+    ch_key: str,
+    device_id: str,
+    data: dict[str, Any] | None = None,
     sid: str = "",
-    extra_params: dict[str, str] | None = None,
 ) -> Any:
-    """Execute a signed POST to the Tuya OEM mobile API gateway."""
-    ts = str(int(time.time()))
+    """Execute a signed POST to the Enbrighten Thing OEM mobile gateway."""
     params: dict[str, str] = {
         "a": action,
-        "clientId": client_id,
         "v": version,
-        "time": ts,
-        "os": "Linux",
+        "clientId": client_id,
+        "os": "Android",
         "lang": "en",
+        "ttid": ttid,
+        "deviceId": device_id,
+        "appVersion": "1.2.6",
+        "sdkVersion": "6.11.0",
+        "time": str(int(time.time())),
+        "requestId": str(uuid.uuid4()),
+        "et": "0",
+        "chKey": ch_key,
+        "cp": "gzip",
+        "deviceCoreVersion": "6.11.0",
+        "appRnVersion": "5.99",
+        "osSystem": "14",
+        "platform": "Home Assistant",
+        "nd": "1",
     }
+    if data is not None:
+        params["postData"] = json.dumps(data, separators=(",", ":"))
     if sid:
         params["sid"] = sid
-    if extra_params:
-        params.update(extra_params)
+    params["sign"] = _sign_tuya_oem_request(params, hmac_key)
 
-    post_json = json.dumps(post_data or {}, separators=(",", ":"))
-    sign_params = dict(params)
-    if post_data is not None:
-        sign_params["postData"] = post_json
-    params["sign"] = _sign_tuya_mobile_params(sign_params, secret)
-
-    query = urllib_parse.urlencode(params)
-    body = urllib_parse.urlencode({"postData": post_json}).encode("utf-8")
+    encoded = urllib_parse.urlencode(params).encode("utf-8")
     req = urllib_request.Request(
-        f"{endpoint}?{query}",
-        data=body,
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        f"https://{host}/api.json",
+        data=encoded,
+        headers={
+            "User-Agent": "TY-UA=APP/Android/1.2.6/SDK/6.11.0",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
         method="POST",
     )
-    with urllib_request.urlopen(req, timeout=15) as resp:  # noqa: S310
-        payload = json.loads(resp.read().decode("utf-8"))
+    with _OPENER.open(req, timeout=15) as resp:  # noqa: S310
+        body = json.loads(resp.read().decode("utf-8"))
 
-    if not payload.get("success"):
-        err_code = payload.get("errorCode", "UNKNOWN")
-        err_msg = payload.get("errorMsg", "Tuya OEM API call failed")
-        raise RuntimeError(f"Tuya OEM {action} failed ({err_code}): {err_msg}")
-    return payload.get("result")
+    if not body.get("success", False):
+        err_code = body.get("errorCode", "UNKNOWN")
+        err_msg = body.get("errorMsg") or body
+        raise RuntimeError(f"Enbrighten OEM {action} failed ({err_code}): {err_msg}")
+    return body.get("result", body)
+
+
+def _extract_device_list(resp: Any) -> list[dict[str, Any]]:
+    if isinstance(resp, list):
+        return [x for x in resp if isinstance(x, dict)]
+    if isinstance(resp, dict):
+        for key in ("deviceList", "devices", "list", "datas", "data"):
+            val = resp.get(key)
+            if isinstance(val, list) and val and isinstance(val[0], dict):
+                return val
+    return []
 
 
 def parse_oem_devices(raw_devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Normalize Tuya OEM device records into {dev_id, name, local_key, product_id}."""
     devices: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for item in raw_devices:
         dev_id = item.get("devId") or item.get("id") or ""
         local_key = item.get("localKey") or item.get("local_key") or ""
-        if not dev_id or not local_key:
+        if not dev_id or not local_key or dev_id in seen:
             continue
+        seen.add(dev_id)
         devices.append(
             {
                 "dev_id": dev_id,
@@ -180,84 +245,101 @@ def fetch_devices_with_oem_creds(
 ) -> list[dict[str, Any]]:
     """Authenticate with Enbrighten email/password using oem.json and list devices."""
     client_id = str(oem_creds.get("client_id") or oem_creds.get("clientId") or "")
-    secret = str(oem_creds.get("secret") or oem_creds.get("client_secret") or "")
-    if not client_id or not secret:
-        raise ValueError("oem.json must contain client_id and secret")
+    hmac_key = str(oem_creds.get("hmac_key") or "")
+    if not client_id or not hmac_key:
+        raise ValueError("oem.json must contain client_id and hmac_key")
 
-    endpoint = COUNTRY_ENDPOINTS.get(str(country_code).strip(), DEFAULT_OEM_ENDPOINT)
+    host = str(oem_creds.get("api_region_host") or "a1-us.iotbing.com")
+    ttid = str(oem_creds.get("ttid") or "enbrightensmart")
+    ch_key = str(oem_creds.get("ch_key") or "")
+    device_id = uuid.uuid4().hex + uuid.uuid4().hex[:8]
+    cc = str(country_code or oem_creds.get("country_code") or "1").strip()
 
-    # 1. Request RSA login token
-    token_res = _tuya_mobile_post(
-        endpoint=endpoint,
-        action="tuya.m.user.email.token.create",
-        version="1.0",
+    # 1. Request RSA login token via thing.m.user.username.token.get
+    tok = _tuya_oem_call(
+        host=host,
+        action="thing.m.user.username.token.get",
+        version="2.0",
         client_id=client_id,
-        secret=secret,
-        post_data={"countryCode": str(country_code), "email": email},
+        hmac_key=hmac_key,
+        ttid=ttid,
+        ch_key=ch_key,
+        device_id=device_id,
+        data={"countryCode": cc, "username": email, "isUid": False},
     )
-    rsa_token = token_res["token"]
-    exponent = int(token_res["exponent"])
-    modulus = int(token_res["publicKey"], 16) if isinstance(token_res["publicKey"], str) else int(token_res["publicKey"])
+    rsa_token = tok["token"]
+    enc_pw = _rsa_encrypt_pkcs1(
+        hashlib.md5(password.encode("utf-8")).hexdigest(),  # noqa: S324
+        str(tok["publicKey"]),
+        str(tok["exponent"]),
+    )
 
-    # 2. Encrypt MD5(password) with RSA public key and log in
-    pwd_md5 = hashlib.md5(password.encode("utf-8")).hexdigest().encode("utf-8")  # noqa: S324
-    encrypted_pwd = _rsa_encrypt_pkcs1(pwd_md5, modulus, exponent)
-    login_res = _tuya_mobile_post(
-        endpoint=endpoint,
-        action="tuya.m.user.email.password.login",
-        version="1.0",
+    # 2. Authenticate via thing.m.user.email.password.login
+    login_res = _tuya_oem_call(
+        host=host,
+        action="thing.m.user.email.password.login",
+        version="3.0",
         client_id=client_id,
-        secret=secret,
-        post_data={
-            "countryCode": str(country_code),
+        hmac_key=hmac_key,
+        ttid=ttid,
+        ch_key=ch_key,
+        device_id=device_id,
+        data={
+            "countryCode": cc,
             "email": email,
-            "passwd": encrypted_pwd,
+            "passwd": enc_pw,
+            "options": '{"group": 1}',
             "token": rsa_token,
+            "ifencrypt": 1,
         },
     )
-    sid = login_res["sid"]
-    # Use user's assigned regional domain if returned
-    domain_info = login_res.get("domain") or {}
-    if isinstance(domain_info, dict) and domain_info.get("mobileApiUrl"):
-        endpoint = str(domain_info["mobileApiUrl"]).rstrip("/") + "/api.json"
+    sid = login_res.get("sid")
+    if not sid:
+        raise RuntimeError("Enbrighten OEM login returned no session ID (sid)")
 
-    # 3. Fetch homes/groups and enumerate devices
+    # 3. Fetch homes and enumerate devices
+    homes_res = _tuya_oem_call(
+        host=host,
+        action="m.life.home.space.list",
+        version="1.0",
+        client_id=client_id,
+        hmac_key=hmac_key,
+        ttid=ttid,
+        ch_key=ch_key,
+        device_id=device_id,
+        sid=sid,
+    )
+    homes = (
+        homes_res
+        if isinstance(homes_res, list)
+        else homes_res.get("list", homes_res.get("spaceList", homes_res.get("datas", [])))
+    )
+
     collected: list[dict[str, Any]] = []
-    try:
-        homes = _tuya_mobile_post(
-            endpoint=endpoint,
-            action="tuya.m.location.list",
-            version="2.1",
-            client_id=client_id,
-            secret=secret,
-            sid=sid,
-        )
-        for home in homes or []:
-            gid = home.get("groupId")
-            if gid is None:
+    for home in homes or []:
+        gid = home.get("gid") or home.get("groupId") or home.get("id")
+        if gid is None:
+            continue
+        for action, ver, build_data in _DEVICE_LIST_APIS:
+            try:
+                res = _tuya_oem_call(
+                    host=host,
+                    action=action,
+                    version=ver,
+                    client_id=client_id,
+                    hmac_key=hmac_key,
+                    ttid=ttid,
+                    ch_key=ch_key,
+                    device_id=device_id,
+                    data=build_data(gid),
+                    sid=sid,
+                )
+                items = _extract_device_list(res)
+                if items:
+                    collected.extend(items)
+                    break
+            except Exception:  # noqa: BLE001
                 continue
-            devs = _tuya_mobile_post(
-                endpoint=endpoint,
-                action="tuya.m.my.group.device.list",
-                version="1.0",
-                client_id=client_id,
-                secret=secret,
-                sid=sid,
-                extra_params={"gid": str(gid)},
-            )
-            if isinstance(devs, list):
-                collected.extend(devs)
-    except Exception:  # noqa: BLE001
-        devs = _tuya_mobile_post(
-            endpoint=endpoint,
-            action="tuya.m.my.group.device.list",
-            version="1.0",
-            client_id=client_id,
-            secret=secret,
-            sid=sid,
-        )
-        if isinstance(devs, list):
-            collected.extend(devs)
 
     return parse_oem_devices(collected)
 

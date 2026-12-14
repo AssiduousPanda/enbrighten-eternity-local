@@ -59,16 +59,22 @@ class TestOemKeyFetch(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp) / "oem.json"
-            with patch.object(oem.urllib_request, "urlopen", side_effect=_fake_urlopen):
+            with patch.object(oem._OPENER, "open", side_effect=_fake_urlopen):
                 loaded = oem._bootstrap_oem_credentials_sync(cache)
             self.assertEqual(loaded["client_id"], "enbrighten_id")
             self.assertTrue(cache.exists())
 
-    def test_sign_tuya_mobile_params_deterministic(self) -> None:
-        sig1 = oem._sign_tuya_mobile_params({"a": "tuya.m.user.email.login", "clientId": "cid", "v": "1.0"}, "sec")
-        sig2 = oem._sign_tuya_mobile_params({"v": "1.0", "clientId": "cid", "a": "tuya.m.user.email.login"}, "sec")
+    def test_sign_tuya_oem_request_deterministic(self) -> None:
+        sig1 = oem._sign_tuya_oem_request(
+            {"a": "thing.m.user.email.password.login", "clientId": "cid", "v": "3.0", "postData": "{}"},
+            "hmac_secret",
+        )
+        sig2 = oem._sign_tuya_oem_request(
+            {"v": "3.0", "postData": "{}", "clientId": "cid", "a": "thing.m.user.email.password.login"},
+            "hmac_secret",
+        )
         self.assertEqual(sig1, sig2)
-        self.assertEqual(len(sig1), 32)
+        self.assertEqual(len(sig1), 64)
 
     def test_parse_oem_devices(self) -> None:
         parsed = oem.parse_oem_devices(
