@@ -39,14 +39,20 @@
         }
       },
       "legacy_cloud": {
-        "title": "One-Time Legacy Cloud Key Fetch",
-        "description": "Pull your local_key once before blocking WAN access on your IoT VLAN.",
+        "title": "Enbrighten Account Key Extraction (One-Time)",
+        "description": "Sign in once with your Enbrighten app email and password to extract your device's 16-character local_key before blocking WAN access.",
         "data": {
-          "region": "Tuya Region",
-          "access_id": "Tuya Access ID",
-          "access_secret": "Tuya Access Secret",
-          "device_id": "Device ID",
-          "ip_address": "Local IP Address",
+          "email": "Enbrighten App Email",
+          "password": "Enbrighten App Password",
+          "country_code": "Country Code (1 = US/Canada)"
+        }
+      },
+      "legacy_cloud_select": {
+        "title": "Select Enbrighten Controller",
+        "description": "Choose your extracted controller and enter its static LAN IP (or leave blank to auto-discover via UDP 6666/6667).",
+        "data": {
+          "device_id": "Discovered Controller",
+          "ip_address": "Local LAN IP Address (Optional)",
           "strand_length": "Strand Length (Bulbs)"
         }
       }
@@ -54,8 +60,9 @@
     "error": {
       "no_ble_devices": "No unprovisioned Enbrighten BLE controllers found. Ensure the controller is blinking rapidly.",
       "ble_provision_failed": "BLE Wi-Fi provisioning or LAN handshake failed.",
-      "cannot_connect": "Unable to connect to TCP port 6668 on the specified IP address.",
-      "cloud_fetch_failed": "Failed to fetch local_key from Tuya OpenAPI or connect locally."
+      "cannot_connect": "Unable to connect to TCP port 6668 on the specified IP address (or UDP discovery timed out).",
+      "cloud_fetch_failed": "Failed to authenticate with Enbrighten OEM API or bootstrap oem.json.",
+      "no_oem_devices": "Login succeeded, but no Enbrighten devices were found on this account."
     },
     "abort": {
       "already_configured": "This Enbrighten controller is already configured."

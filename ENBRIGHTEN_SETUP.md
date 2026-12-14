@@ -42,13 +42,12 @@ Because an already-installed controller is connected to Wi-Fi and has your stran
 1. **Find the Controller's Local LAN IP:**
    - Check your router's DHCP client list for the Enbrighten controller's MAC address (`<CONTROLLER_MAC>`) and assign it a **static DHCP IP reservation** on your 2.4 GHz IoT network/VLAN.
    - *Verify:* Confirm the controller responds to a local `ping` from your network.
-2. **Extract the Existing Local Key Once:**
-   - Run this integration's **Optional Legacy Cloud Key Fetch** path (or `tinytuya wizard`) using your controller's Virtual ID (`<DEVICE_ID>`) and cloud credentials to pull the 16-character `local_key`.
-   - *Verify:* Confirm a 16-character `local_key` string is saved.
-3. **Add the Device in Home Assistant:**
+2. **Extract the Existing Local Key Once (Enbrighten OEM Login):**
    - Go to **Settings → Devices & Services → Add Integration → Enbrighten Eternity Local**.
-   - Select **Direct Local Entry** and enter the static IP address, `<DEVICE_ID>`, and extracted `local_key`.
-   - *Verify:* Toggle power on `light.eternity_eave_lights` in Home Assistant and confirm the eave lights respond immediately.
+   - Choose **Optional Legacy Cloud Key Fetch (One-Time)** and sign in with your **Enbrighten App Email**, **Enbrighten App Password**, and **Country Code** (`1` for US/Canada).
+   - *(Why this works where `iot.tuya.com` fails: Enbrighten devices use Enbrighten's white-labeled Tuya OEM schema, so the integration bootstraps `oem.json` from `ghcr.io/ctrought/enbrighten2mqtt` automatically and authenticates directly against Enbrighten's mobile OEM API.)*
+   - Select your discovered controller, enter or auto-discover its static LAN IP, and submit.
+   - *Verify:* Confirm the device is added and toggling `light.eternity_eave_lights` controls the lights immediately.
 4. **Sever Cloud Access:**
    - Force-close the official Enbrighten mobile app (so it does not contend for the controller's single TCP port `6668` socket) and create a firewall rule blocking WAN/internet access for the controller's IP/MAC.
    - *Verify:* Disable Wi-Fi on your phone (test over cellular) and confirm the official Enbrighten app shows the lights offline while Home Assistant continues controlling them locally.

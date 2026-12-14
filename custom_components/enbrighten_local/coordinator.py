@@ -108,6 +108,7 @@ class EnbrightenTuyaClient:
         self._lock = asyncio.Lock()
         self.connected = False
         self.last_error: str | None = None
+        self.last_response: dict[str, Any] | None = None
 
     def _ensure_device(self) -> Any:
         if self._device is None:
@@ -119,27 +120,56 @@ class EnbrightenTuyaClient:
                 local_key=self.local_key,
                 version=TUYA_PROTOCOL_VERSION,
             )
+            dev.set_version(TUYA_PROTOCOL_VERSION)
             dev.set_socketPersistent(True)
             dev.set_socketRetryLimit(2)
             dev.set_socketTimeout(5)
             self._device = dev
         return self._device
 
+    def _check_tuya_response(self, action: str, res: Any) -> dict[str, Any]:
+        """Validate tinytuya response dict; raise RuntimeError on Error/Err."""
+        self.last_response = res if isinstance(res, dict) else {"raw": repr(res)}
+        if not isinstance(res, dict) or not res:
+            raise RuntimeError(f"Tuya {action} returned empty response from {self.ip_address}")
+        if "Error" in res or "Err" in res:
+            err_code = res.get("Err", "unknown")
+            err_msg = res.get("Error", "Unknown Tuya error")
+            raise RuntimeError(f"Tuya {action} error {err_code}: {err_msg} (response={res})")
+        return res
+
     async def async_connect_and_discover(self, hass: HomeAssistant) -> dict[str, Any]:
         """Connect over TCP 6668 and dump active datapoints 1..255."""
         async with self._lock:
             def _query() -> dict[str, Any]:
                 dev = self._ensure_device()
-                status = dev.status() or {}
-                dps = status.get("dps", {}) if isinstance(status, dict) else {}
-                # Probe extended DPs 101..110 if not returned in initial status
-                if isinstance(dps, dict) and not dps:
-                    dps = {}
-                return {"raw": status, "dps": dps}
+                raw = dev.status()
+                status = self._check_tuya_response("status", raw)
+                dps = status.get("dps", {})
+                return {"raw": status, "dps": dps if isinstance(dps, dict) else {}}
 
-            result = await hass.async_add_executor_job(_query)
+            try:
+                result = await hass.async_add_executor_job(_query)
+            except Exception as err:
+                self.connected = False
+                self.last_error = str(err)
+                self.close()
+                _LOGGER.error(
+                    "Enbrighten %s (%s) initial discovery failed: %s",
+                    self.device_id,
+                    self.ip_address,
+                    err,
+                )
+                raise
+
             self.connected = True
             self.last_error = None
+            _LOGGER.info(
+                "Enbrighten %s (%s) connected; discovered DPs: %s",
+                self.device_id,
+                self.ip_address,
+                result.get("dps"),
+            )
             return result
 
     async def async_set_dps(self, hass: HomeAssistant, dps: dict[int | str, Any]) -> dict[str, Any]:
@@ -148,12 +178,28 @@ class EnbrightenTuyaClient:
             def _send() -> dict[str, Any]:
                 dev = self._ensure_device()
                 str_dps = {str(k): v for k, v in dps.items()}
-                res = dev.set_multiple_values(str_dps)
-                return res if isinstance(res, dict) else {}
+                _LOGGER.debug("Sending DPs to %s (%s): %s", self.device_id, self.ip_address, str_dps)
+                raw = dev.set_multiple_values(str_dps)
+                return self._check_tuya_response("set_multiple_values", raw)
 
-            result = await hass.async_add_executor_job(_send)
+            try:
+                result = await hass.async_add_executor_job(_send)
+            except Exception as err:
+                self.connected = False
+                self.last_error = str(err)
+                self.close()
+                _LOGGER.error(
+                    "Enbrighten %s (%s) command failed for DPs %s: %s",
+                    self.device_id,
+                    self.ip_address,
+                    dps,
+                    err,
+                )
+                raise
+
             self.connected = True
             self.last_error = None
+            _LOGGER.debug("Enbrighten %s response: %s", self.device_id, result)
             return result
 
     async def async_heartbeat(self, hass: HomeAssistant) -> dict[str, Any]:
@@ -162,8 +208,8 @@ class EnbrightenTuyaClient:
             def _hb() -> dict[str, Any]:
                 dev = self._ensure_device()
                 dev.heartbeat(nowait=False)
-                status = dev.status() or {}
-                return status if isinstance(status, dict) else {}
+                raw = dev.status()
+                return self._check_tuya_response("heartbeat/status", raw)
 
             result = await hass.async_add_executor_job(_hb)
             self.connected = True
@@ -321,6 +367,7 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "raw_dp106": self.raw_dp106,
             "connected": self.client.connected,
             "last_error": self.client.last_error,
+            "last_response": self.client.last_response,
             "discovered_dps": self.discovered_dps,
             "zones": self.zones,
             "scenes": self.all_scenes,
@@ -369,7 +416,11 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not turn_on:
             await self.animator.stop()
         self.state.power = turn_on
-        await self._async_push_state()
+        try:
+            await self.client.async_set_dps(self.hass, {DP_POWER: turn_on})
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Power DP %s failed on %s: %s", DP_POWER, self.device_id, err)
+        self._publish_state()
 
     async def async_set_brightness(self, brightness_pct: int) -> None:
         """Set global brightness (1..100%)."""

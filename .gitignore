@@ -13,6 +13,7 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Home Assistant local test artifacts
+# Home Assistant local test artifacts & runtime-fetched OEM secrets
 .storage/
 home-assistant.log*
+custom_components/enbrighten_local/oem.json

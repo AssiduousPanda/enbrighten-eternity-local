@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
-import json
 import logging
-import time
 from typing import Any
-from urllib import request as urllib_request
 
 import voluptuous as vol
 
@@ -25,62 +20,12 @@ from .const import (
     CONF_TIMEZONE,
     DEFAULT_TIMEZONE,
     DOMAIN,
+    TUYA_PROTOCOL_VERSION,
 )
+from .oem_key_fetch import async_fetch_enbrighten_devices
 from .provisioner import TuyaBleProvisioner, is_tuya_unprovisioned_adv
 
 _LOGGER = logging.getLogger(__name__)
-
-TUYA_CLOUD_ENDPOINTS = {
-    "us": "https://openapi.tuyaus.com",
-    "eu": "https://openapi.tuyaeu.com",
-    "cn": "https://openapi.tuyacn.com",
-    "in": "https://openapi.tuyain.com",
-}
-
-
-def _fetch_tuya_local_key_sync(
-    region: str,
-    access_id: str,
-    access_secret: str,
-    device_id: str,
-) -> str:
-    """One-time legacy Tuya OpenAPI request to retrieve a device's local_key."""
-    base_url = TUYA_CLOUD_ENDPOINTS.get(region, TUYA_CLOUD_ENDPOINTS["us"])
-
-    def _signed_get(path: str, access_token: str = "") -> dict[str, Any]:
-        ts = str(int(time.time() * 1000))
-        content_hash = hashlib.sha256(b"").hexdigest()
-        string_to_sign = f"GET\n{content_hash}\n\n{path}"
-        sign_str = access_id + access_token + ts + string_to_sign
-        sign = hmac.new(
-            access_secret.encode("utf-8"),
-            sign_str.encode("utf-8"),
-            hashlib.sha256,
-        ).hexdigest().upper()
-        headers = {
-            "client_id": access_id,
-            "sign": sign,
-            "t": ts,
-            "sign_method": "HMAC-SHA256",
-        }
-        if access_token:
-            headers["access_token"] = access_token
-        req = urllib_request.Request(f"{base_url}{path}", headers=headers, method="GET")
-        with urllib_request.urlopen(req, timeout=10) as resp:  # noqa: S310
-            return json.loads(resp.read().decode("utf-8"))
-
-    token_resp = _signed_get("/v1.0/token?grant_type=1")
-    if not token_resp.get("success"):
-        raise ValueError(token_resp.get("msg", "Tuya token request failed"))
-    token = token_resp["result"]["access_token"]
-
-    dev_resp = _signed_get(f"/v1.0/devices/{device_id}", access_token=token)
-    if not dev_resp.get("success"):
-        raise ValueError(dev_resp.get("msg", "Tuya device query failed"))
-    local_key = dev_resp["result"].get("local_key", "")
-    if not local_key:
-        raise ValueError("Cloud response did not include local_key")
-    return local_key
 
 
 class EnbrightenLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -92,6 +37,7 @@ class EnbrightenLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Initialize flow state."""
         self._discovered_ble: dict[str, Any] = {}
         self._selected_address: str | None = None
+        self._oem_devices: dict[str, dict[str, Any]] = {}
 
     async def async_step_user(
         self,
@@ -267,50 +213,92 @@ class EnbrightenLocalConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self,
         user_input: dict[str, Any] | None = None,
     ) -> FlowResult:
-        """Path 3: Optional one-time legacy cloud key fetch before blocking WAN."""
+        """Path 3a: Authenticate with Enbrighten OEM email/password to extract local_key."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            device_id = user_input[CONF_DEVICE_ID].strip()
-            ip_address = user_input[CONF_IP_ADDRESS].strip()
             try:
-                local_key = await self.hass.async_add_executor_job(
-                    _fetch_tuya_local_key_sync,
-                    user_input["region"],
-                    user_input["access_id"].strip(),
-                    user_input["access_secret"].strip(),
-                    device_id,
-                )
-                await TuyaBleProvisioner.async_verify_tcp_6668(
-                    ip_address=ip_address,
-                    device_id=device_id,
-                    local_key=local_key,
+                devices = await async_fetch_enbrighten_devices(
+                    email=user_input["email"].strip(),
+                    password=user_input["password"],
+                    country_code=user_input.get("country_code", "1").strip() or "1",
                 )
             except Exception as err:  # noqa: BLE001
-                _LOGGER.warning("Legacy cloud key fetch failed: %s", err)
+                _LOGGER.warning("Enbrighten OEM key fetch failed: %s", err)
                 errors["base"] = "cloud_fetch_failed"
             else:
-                await self.async_set_unique_id(device_id)
-                self._abort_if_unique_id_configured()
-                return self.async_create_entry(
-                    title=f"Enbrighten Eternity ({ip_address})",
-                    data={
-                        CONF_DEVICE_ID: device_id,
-                        CONF_LOCAL_KEY: local_key,
-                        CONF_IP_ADDRESS: ip_address,
-                        CONF_STRAND_LENGTH: int(user_input.get(CONF_STRAND_LENGTH, 50)),
-                    },
-                )
+                if not devices:
+                    errors["base"] = "no_oem_devices"
+                else:
+                    self._oem_devices = {d["dev_id"]: d for d in devices}
+                    return await self.async_step_legacy_cloud_select()
 
         return self.async_show_form(
             step_id="legacy_cloud",
             data_schema=vol.Schema(
                 {
-                    vol.Required("region", default="us"): vol.In(list(TUYA_CLOUD_ENDPOINTS.keys())),
-                    vol.Required("access_id"): str,
-                    vol.Required("access_secret"): str,
-                    vol.Required(CONF_DEVICE_ID): str,
-                    vol.Required(CONF_IP_ADDRESS): str,
+                    vol.Required("email"): str,
+                    vol.Required("password"): str,
+                    vol.Optional("country_code", default="1"): str,
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_legacy_cloud_select(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> FlowResult:
+        """Path 3b: Select extracted Enbrighten device and resolve/verify its LAN IP."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            dev_id = user_input[CONF_DEVICE_ID]
+            dev = self._oem_devices[dev_id]
+            local_key = dev["local_key"]
+            ip_address = user_input.get(CONF_IP_ADDRESS, "").strip()
+
+            try:
+                if not ip_address:
+                    ip_address = await TuyaBleProvisioner().async_verify_lan_handshake(
+                        mac_address="",
+                        virtual_id=dev_id,
+                        local_key=local_key,
+                        timeout=15.0,
+                    )
+                else:
+                    await TuyaBleProvisioner.async_verify_tcp_6668(
+                        ip_address=ip_address,
+                        device_id=dev_id,
+                        local_key=local_key,
+                    )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Local TCP 6668 verification failed for %s: %s", dev_id, err)
+                errors["base"] = "cannot_connect"
+            else:
+                await self.async_set_unique_id(dev_id)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title=f"{dev['name']} ({ip_address})",
+                    data={
+                        CONF_DEVICE_ID: dev_id,
+                        CONF_LOCAL_KEY: local_key,
+                        CONF_IP_ADDRESS: ip_address,
+                        CONF_STRAND_LENGTH: int(user_input.get(CONF_STRAND_LENGTH, 50)),
+                        "version": TUYA_PROTOCOL_VERSION,
+                    },
+                )
+
+        choices = {
+            dev_id: f"{d['name']} ({dev_id})"
+            for dev_id, d in self._oem_devices.items()
+        }
+        return self.async_show_form(
+            step_id="legacy_cloud_select",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_DEVICE_ID): vol.In(choices),
+                    vol.Optional(CONF_IP_ADDRESS, default=""): str,
                     vol.Optional(CONF_STRAND_LENGTH, default=50): vol.All(
                         vol.Coerce(int), vol.Range(min=1, max=200)
                     ),
