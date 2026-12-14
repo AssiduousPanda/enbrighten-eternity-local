@@ -438,12 +438,12 @@
       { name: "Security Peaks", category: "Architectural", effect: "Solid", colors: ["#FFCB8E"], speed: 0, brightness: 100, blockSize: 1, kelvin: 3000, zone: "peaks" },
       { name: "Candlelight 2200K", category: "Architectural", effect: "Solid", colors: ["#FF9329"], speed: 0, brightness: 70, blockSize: 1, kelvin: 2200 },
       { name: "Daylight 5000K", category: "Architectural", effect: "Solid", colors: ["#FFF3E6"], speed: 0, brightness: 90, blockSize: 1, kelvin: 5000 },
-      { name: "Classic Christmas", category: "Christmas", effect: "Alternating", colors: ["#DC2626", "#16A34A", "#FFF8E7"], speed: 0, brightness: 90, blockSize: 1 },
-      { name: "Candy Cane", category: "Christmas", effect: "Alternating", colors: ["#FF1E1E", "#FFFFFF"], speed: 0, brightness: 85, blockSize: 2 },
-      { name: "Santa's Helper", category: "Christmas", effect: "Chase", colors: ["#DC2626", "#16A34A", "#FACC15", "#FFFFFF"], speed: 45, brightness: 90, blockSize: 1 },
-      { name: "Winter Wonderland", category: "Christmas", effect: "Twinkle", colors: ["#38BDF8", "#BAE6FD", "#FFFFFF"], speed: 35, brightness: 85, blockSize: 1 },
-      { name: "Blue Icicle", category: "Christmas", effect: "Shimmer", colors: ["#0077FF", "#66D9FF", "#E6F7FF"], speed: 35, brightness: 80, blockSize: 1 },
-      { name: "Evergreen & Gold", category: "Christmas", effect: "Color Blocks", colors: ["#15803D", "#F59E0B"], speed: 0, brightness: 85, blockSize: 2 },
+      { name: "Classic Christmas", category: "Holidays", effect: "Alternating", colors: ["#DC2626", "#16A34A", "#FFF8E7"], speed: 0, brightness: 90, blockSize: 1 },
+      { name: "Candy Cane", category: "Holidays", effect: "Alternating", colors: ["#FF1E1E", "#FFFFFF"], speed: 0, brightness: 85, blockSize: 2 },
+      { name: "Santa's Helper", category: "Holidays", effect: "Chase", colors: ["#DC2626", "#16A34A", "#FACC15", "#FFFFFF"], speed: 45, brightness: 90, blockSize: 1 },
+      { name: "Winter Wonderland", category: "Holidays", effect: "Twinkle", colors: ["#38BDF8", "#BAE6FD", "#FFFFFF"], speed: 35, brightness: 85, blockSize: 1 },
+      { name: "Blue Icicle", category: "Holidays", effect: "Shimmer", colors: ["#0077FF", "#66D9FF", "#E6F7FF"], speed: 35, brightness: 80, blockSize: 1 },
+      { name: "Evergreen & Gold", category: "Holidays", effect: "Color Blocks", colors: ["#15803D", "#F59E0B"], speed: 0, brightness: 85, blockSize: 2 },
       { name: "Halloween Spooky", category: "Holidays", effect: "Pulse", colors: ["#F97316", "#7E22CE", "#22C55E"], speed: 40, brightness: 90, blockSize: 1 },
       { name: "Haunted Storm", category: "Holidays", effect: "Thunderstorm", colors: ["#4C1D95", "#F97316", "#FFFFFF"], speed: 60, brightness: 95, blockSize: 1 },
       { name: "Fourth of July", category: "Holidays", effect: "Wave Chase", colors: ["#DC2626", "#FFFFFF", "#2563EB"], speed: 55, brightness: 95, blockSize: 2 },
@@ -461,7 +461,7 @@
 
     const KELVINS = [2200, 2700, 3000, 4000, 5000, 6000];
     const KELVIN_HEX = { 2200: "#FF9329", 2700: "#FFB463", 3000: "#FFCB8E", 4000: "#FFE3C2", 5000: "#FFF3E6", 6000: "#E8F1FF" };
-    const CATEGORIES = ["All", "Architectural", "Christmas", "Holidays", "Seasons", "Celebration"];
+    const CATEGORIES = ["All", "Architectural", "Holidays", "Seasons", "Celebration"];
     const ZONES = { peaks: [13,14,15,16,17,18,19,20,21,22,23,24], corners: [1,2,12,18,19,25,35,36] };
 
     const state = {

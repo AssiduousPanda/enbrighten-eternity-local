@@ -90,9 +90,9 @@ const KELVIN_HEX = {
 const FALLBACK_SCENES = {
   "Safeguard 2700K": { name: "Safeguard 2700K", category: "Architectural", effect: "Solid", colors: ["#FFB463"], speed: 0, brightness: 75, block_size: 1, kelvin: 2700 },
   "Security Peaks": { name: "Security Peaks", category: "Architectural", effect: "Solid", colors: ["#FFCB8E"], speed: 0, brightness: 100, block_size: 1, kelvin: 3000 },
-  "Classic Christmas": { name: "Classic Christmas", category: "Christmas", effect: "Alternating", colors: ["#DC2626", "#16A34A", "#FFF8E7"], speed: 0, brightness: 90, block_size: 1 },
-  "Candy Cane": { name: "Candy Cane", category: "Christmas", effect: "Alternating", colors: ["#FF1E1E", "#FFFFFF"], speed: 0, brightness: 85, block_size: 2 },
-  "Blue Icicle": { name: "Blue Icicle", category: "Christmas", effect: "Shimmer", colors: ["#0077FF", "#66D9FF", "#E6F7FF"], speed: 35, brightness: 80, block_size: 1 },
+  "Classic Christmas": { name: "Classic Christmas", category: "Holidays", effect: "Alternating", colors: ["#DC2626", "#16A34A", "#FFF8E7"], speed: 0, brightness: 90, block_size: 1 },
+  "Candy Cane": { name: "Candy Cane", category: "Holidays", effect: "Alternating", colors: ["#FF1E1E", "#FFFFFF"], speed: 0, brightness: 85, block_size: 2 },
+  "Blue Icicle": { name: "Blue Icicle", category: "Holidays", effect: "Shimmer", colors: ["#0077FF", "#66D9FF", "#E6F7FF"], speed: 35, brightness: 80, block_size: 1 },
   "Halloween Spooky": { name: "Halloween Spooky", category: "Holidays", effect: "Pulse", colors: ["#F97316", "#7E22CE", "#22C55E"], speed: 40, brightness: 90, block_size: 1 },
   "Fourth of July": { name: "Fourth of July", category: "Holidays", effect: "Wave Chase", colors: ["#DC2626", "#FFFFFF", "#2563EB"], speed: 55, brightness: 95, block_size: 2 },
   "Mardi Gras": { name: "Mardi Gras", category: "Holidays", effect: "Wave Chase", colors: ["#6D28D9", "#FACC15", "#16A34A"], speed: 50, brightness: 90, block_size: 2 },
@@ -499,7 +499,7 @@ class EnbrightenStudioCard extends HTMLElement {
     if (!this.shadowRoot) return;
     const snap = this._snapshot();
     const allScenes = Object.values(snap.scenes || FALLBACK_SCENES);
-    const categories = ["All", "Architectural", "Christmas", "Holidays", "Seasons", "Celebration", "Custom"];
+    const categories = ["All", "Architectural", "Holidays", "Seasons", "Celebration", "Custom"];
     const filteredScenes = allScenes.filter((sc) => {
       if (this._sceneCategory === "All") return true;
       const cat = sc.category || "Custom";

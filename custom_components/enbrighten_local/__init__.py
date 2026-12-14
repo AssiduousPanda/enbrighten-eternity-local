@@ -17,6 +17,7 @@ from .const import (
     DOMAIN,
     FRONTEND_CARD_FILENAME,
     FRONTEND_CARD_URL,
+    FRONTEND_CARD_VERSIONED_URL,
     PLATFORMS,
     SERVICE_CANCEL_CALIBRATION,
     SERVICE_COMMIT_CALIBRATION,
@@ -54,14 +55,27 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
             [StaticPathConfig(FRONTEND_CARD_URL, str(card_path), cache_headers=False)]
         )
 
-    # Auto-register as Lovelace resource when Lovelace storage is active
+    # Auto-register or bump versioned Lovelace resource URL for automatic cache busting
     lovelace = hass.data.get("lovelace")
     resources = getattr(lovelace, "resources", None) if lovelace else None
     if resources is not None and hasattr(resources, "async_items"):
         try:
-            existing = [item.get("url") for item in resources.async_items()]
-            if FRONTEND_CARD_URL not in existing:
-                await resources.async_create_item({"res_type": "module", "url": FRONTEND_CARD_URL})
+            items = list(resources.async_items())
+            existing = next(
+                (item for item in items if str(item.get("url", "")).startswith(FRONTEND_CARD_URL)),
+                None,
+            )
+            if existing is None:
+                await resources.async_create_item(
+                    {"res_type": "module", "url": FRONTEND_CARD_VERSIONED_URL}
+                )
+            elif existing.get("url") != FRONTEND_CARD_VERSIONED_URL and hasattr(
+                resources, "async_update_item"
+            ):
+                await resources.async_update_item(
+                    existing["id"],
+                    {"res_type": "module", "url": FRONTEND_CARD_VERSIONED_URL},
+                )
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Could not auto-register Lovelace resource: %s", err)
 

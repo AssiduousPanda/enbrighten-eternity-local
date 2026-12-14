@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "enbrighten_local"
+VERSION = "0.0.3"
 PLATFORMS = ["light", "number", "select", "sensor"]
 
 # Network & Tuya LAN Protocol v3.5
@@ -58,6 +59,7 @@ STORAGE_VERSION = 1
 FRONTEND_URL_BASE = f"/{DOMAIN}"
 FRONTEND_CARD_FILENAME = "enbrighten-studio-card.js"
 FRONTEND_CARD_URL = f"{FRONTEND_URL_BASE}/{FRONTEND_CARD_FILENAME}"
+FRONTEND_CARD_VERSIONED_URL = f"{FRONTEND_CARD_URL}?v={VERSION}"
 
 # All 21 Native Hardware Effects (ordered with deterministic hardware IDs)
 HARDWARE_EFFECTS: dict[str, int] = {
@@ -130,16 +132,16 @@ BUILTIN_SCENES: dict[str, dict] = {
     "Soft White 3000K": _scene("Soft White 3000K", "Architectural", "kelvin", "Solid", ["#FFCB8E"], 0, 85, 1, 3000),
     "Daylight 5000K": _scene("Daylight 5000K", "Architectural", "kelvin", "Solid", ["#FFF3E6"], 0, 90, 1, 5000),
     "Cool White 6000K": _scene("Cool White 6000K", "Architectural", "kelvin", "Solid", ["#E8F1FF"], 0, 90, 1, 6000),
-    # Christmas & Winter
-    "Classic Christmas": _scene("Classic Christmas", "Christmas", "pattern", STATIC_PATTERN_ALTERNATING, ["#DC2626", "#16A34A", "#FFF8E7"], 0, 90, 1),
-    "Candy Cane": _scene("Candy Cane", "Christmas", "pattern", STATIC_PATTERN_ALTERNATING, ["#FF1E1E", "#FFFFFF"], 0, 85, 2),
-    "Santa's Helper": _scene("Santa's Helper", "Christmas", "hardware", "Chase", ["#DC2626", "#16A34A", "#FACC15", "#FFFFFF"], 45, 90, 1),
-    "Winter Wonderland": _scene("Winter Wonderland", "Christmas", "hardware", "Twinkle", ["#38BDF8", "#BAE6FD", "#FFFFFF"], 35, 85, 1),
-    "Blue Icicle": _scene("Blue Icicle", "Christmas", "hardware", "Shimmer", ["#0077FF", "#66D9FF", "#E6F7FF"], 35, 80, 1),
-    "North Pole": _scene("North Pole", "Christmas", "hardware", "Wave Chase", ["#EF4444", "#FFFFFF", "#22C55E"], 50, 90, 2),
-    "Silent Night": _scene("Silent Night", "Christmas", "hardware", "Drift", ["#1E3A8A", "#60A5FA", "#FEF3C7"], 25, 75, 1),
-    "Evergreen & Gold": _scene("Evergreen & Gold", "Christmas", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#15803D", "#F59E0B"], 0, 85, 2),
-    "Frostbite": _scene("Frostbite", "Christmas", "hardware", "Fade Melt", ["#0284C7", "#67E8F9", "#F0F9FF"], 30, 85, 1),
+    # Holidays (Christmas, Winter, & Seasonal Holidays)
+    "Classic Christmas": _scene("Classic Christmas", "Holidays", "pattern", STATIC_PATTERN_ALTERNATING, ["#DC2626", "#16A34A", "#FFF8E7"], 0, 90, 1),
+    "Candy Cane": _scene("Candy Cane", "Holidays", "pattern", STATIC_PATTERN_ALTERNATING, ["#FF1E1E", "#FFFFFF"], 0, 85, 2),
+    "Santa's Helper": _scene("Santa's Helper", "Holidays", "hardware", "Chase", ["#DC2626", "#16A34A", "#FACC15", "#FFFFFF"], 45, 90, 1),
+    "Winter Wonderland": _scene("Winter Wonderland", "Holidays", "hardware", "Twinkle", ["#38BDF8", "#BAE6FD", "#FFFFFF"], 35, 85, 1),
+    "Blue Icicle": _scene("Blue Icicle", "Holidays", "hardware", "Shimmer", ["#0077FF", "#66D9FF", "#E6F7FF"], 35, 80, 1),
+    "North Pole": _scene("North Pole", "Holidays", "hardware", "Wave Chase", ["#EF4444", "#FFFFFF", "#22C55E"], 50, 90, 2),
+    "Silent Night": _scene("Silent Night", "Holidays", "hardware", "Drift", ["#1E3A8A", "#60A5FA", "#FEF3C7"], 25, 75, 1),
+    "Evergreen & Gold": _scene("Evergreen & Gold", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#15803D", "#F59E0B"], 0, 85, 2),
+    "Frostbite": _scene("Frostbite", "Holidays", "hardware", "Fade Melt", ["#0284C7", "#67E8F9", "#F0F9FF"], 30, 85, 1),
     # Holidays
     "Halloween Spooky": _scene("Halloween Spooky", "Holidays", "hardware", "Pulse", ["#F97316", "#7E22CE", "#22C55E"], 40, 90, 1),
     "Trick or Treat": _scene("Trick or Treat", "Holidays", "pattern", STATIC_PATTERN_COLOR_BLOCKS, ["#F97316", "#6B21A8"], 0, 90, 2),
