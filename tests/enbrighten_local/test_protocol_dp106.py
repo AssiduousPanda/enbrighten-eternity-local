@@ -34,7 +34,6 @@ class TestProtocolDp106(unittest.TestCase):
             self.assertEqual(decoded.effect_name, name)
             self.assertEqual(decoded.brightness, 85)
             self.assertEqual(decoded.speed, 42)
-            self.assertEqual(decoded.direction, 1)
             self.assertEqual(decoded.colors, colors)
 
     def test_kelvin_range_roundtrip(self) -> None:
@@ -48,12 +47,14 @@ class TestProtocolDp106(unittest.TestCase):
                 kelvin=k,
                 colors=[dp106.kelvin_to_rgb(k)],
             )
-            decoded = dp106.decode_dp106(dp106.encode_dp106(state))
-            self.assertEqual(decoded.kelvin, k)
+            encoded = dp106.encode_dp106(state)
+            decoded = dp106.decode_dp106(encoded)
             self.assertEqual(decoded.speed, 0)
+            self.assertEqual(decoded.brightness, 70)
+            self.assertEqual(decoded.wrgb_colors, [dp106.kelvin_to_wrgb(k)])
 
     def test_legacy_compact_dp106_decode(self) -> None:
-        decoded = dp106.decode_dp106("120501f403e81#00ff0000#000000ff")
+        decoded = dp106.decode_dp106("ff0501f403e81#00ff0000#000000ff")
         self.assertTrue(decoded.power)
         self.assertEqual(decoded.effect_id, 5)
         self.assertEqual(decoded.speed, 50)
@@ -80,23 +81,26 @@ class TestProtocolDp106(unittest.TestCase):
     def test_bulb_bitmask_packing_and_unpacking(self) -> None:
         indices = [1, 2, 8, 9, 17, 100, 150, 200]
         packed = dp106.encode_bulb_mask(indices, strand_length=200)
-        self.assertEqual(len(packed), 50)  # 25 bytes = 50 hex chars
+        self.assertEqual(len(packed), 200)
+        self.assertEqual(packed[0], "1")
+        self.assertEqual(packed[2], "0")
         unpacked = dp106.decode_bulb_mask(packed, strand_length=200)
         self.assertEqual(unpacked, indices)
 
-    def test_dp106_with_mask_and_per_bulb_frames_roundtrip(self) -> None:
-        frames = dp106.generate_static_block_frame([(0, 255, 0), (0, 0, 255)], block_size=2, strand_length=4)
+    def test_dp106_with_scene_id_and_colors_roundtrip(self) -> None:
         state = dp106.Dp106State(
             power=True,
-            mode=dp106.MODE_PER_BULB,
-            bulb_mask=[1, 3],
-            per_bulb_frames=frames,
+            mode=dp106.MODE_COLOR,
+            effect_id=const.HARDWARE_EFFECTS["Wave Chase"],
+            brightness=80,
+            speed=35,
+            colors=[(255, 0, 0), (0, 255, 0)],
         )
-        decoded = dp106.decode_dp106(dp106.encode_dp106(state))
-        self.assertEqual(decoded.bulb_mask[:2], [1, 3])
-        self.assertIsNotNone(decoded.per_bulb_frames)
-        self.assertEqual(len(decoded.per_bulb_frames), 4)
-        self.assertEqual((decoded.per_bulb_frames[0].r, decoded.per_bulb_frames[0].g, decoded.per_bulb_frames[0].b), (0, 255, 0))
+        encoded = dp106.encode_dp106(state)
+        self.assertTrue(encoded.startswith("ff04"))
+        decoded = dp106.decode_dp106(encoded)
+        self.assertEqual(decoded.effect_name, "Wave Chase")
+        self.assertEqual(decoded.colors, [(255, 0, 0), (0, 255, 0)])
 
     def test_calibration_frame_generation(self) -> None:
         frames = dp106.generate_calibration_frame(cursor=5, strand_length=150)

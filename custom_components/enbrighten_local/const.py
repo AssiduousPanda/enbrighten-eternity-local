@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "enbrighten_local"
-VERSION = "0.0.7"
+VERSION = "0.0.8"
 PLATFORMS = ["light", "number", "select", "sensor"]
 
 # Network & Tuya LAN Protocol v3.5
@@ -61,29 +61,29 @@ FRONTEND_CARD_FILENAME = "enbrighten-studio-card.js"
 FRONTEND_CARD_URL = f"{FRONTEND_URL_BASE}/{FRONTEND_CARD_FILENAME}"
 FRONTEND_CARD_VERSIONED_URL = f"{FRONTEND_CARD_URL}?v={VERSION}"
 
-# All 21 Native Hardware Effects (ordered with deterministic hardware IDs)
+# All 21 Native Hardware Effects (exact B1 effect IDs from Enbrighten Eternity dp106)
 HARDWARE_EFFECTS: dict[str, int] = {
-    "Solid": 0x01,
-    "Fade Melt": 0x02,
-    "Fade Shift": 0x03,
-    "Strobe": 0x04,
-    "Pulse": 0x05,
-    "Twinkle": 0x06,
-    "Shimmer": 0x07,
-    "Chase": 0x08,
-    "Wave": 0x09,
-    "Wave Chase": 0x0A,
-    "Collide": 0x0B,
-    "Stacking": 0x0C,
-    "Chain": 0x0D,
-    "Blocking": 0x0E,
-    "Drift": 0x0F,
-    "Shuffle": 0x10,
-    "Flame": 0x11,
-    "Lightning": 0x12,
-    "Thunderstorm": 0x13,
-    "Morph": 0x14,
-    "Vibe": 0x15,
+    "Solid": 0x00,
+    "Twinkle": 0x01,
+    "Strobe": 0x02,
+    "Pulse": 0x03,
+    "Wave Chase": 0x04,
+    "Chase": 0x05,
+    "Wave": 0x06,
+    "Fade Shift": 0x07,
+    "Lightning": 0x08,
+    "Flame": 0x09,
+    "Stacking": 0x0A,
+    "Chain": 0x0B,
+    "Blocking": 0x0C,
+    "Shuffle": 0x0D,
+    "Collide": 0x10,
+    "Vibe": 0x11,
+    "Morph": 0x12,
+    "Drift": 0x13,
+    "Thunderstorm": 0x14,
+    "Shimmer": 0x15,
+    "Fade Melt": 0x16,
 }
 HARDWARE_EFFECT_NAMES: list[str] = list(HARDWARE_EFFECTS.keys())
 HARDWARE_EFFECT_BY_ID: dict[int, str] = {v: k for k, v in HARDWARE_EFFECTS.items()}

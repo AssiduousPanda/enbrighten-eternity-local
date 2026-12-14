@@ -470,6 +470,8 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.state.mode = MODE_KELVIN
         self.state.effect_id = HARDWARE_EFFECTS["Solid"]
         self.state.kelvin = k
+        self.state.wrgb_colors = None
+        self.state.scene_id = None
         self.state.colors = [kelvin_to_rgb(k)]
         self.state.per_bulb_frames = None
         await self._async_push_state()
@@ -497,6 +499,8 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.state.mode = MODE_HARDWARE_EFFECT
         self.state.effect_id = effect_id
         self.state.kelvin = None
+        self.state.wrgb_colors = None
+        self.state.scene_id = None
         self.state.colors = parsed_colors
         self.state.per_bulb_frames = None
         if speed is not None:
@@ -513,7 +517,7 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         brightness: int | None = None,
         bulb_mask: list[int] | None = None,
     ) -> None:
-        """Generate and push a static Alternating or Color Blocks dp106 frame."""
+        """Push a static Alternating (block_size=1) or Blocking (block_size>1) pattern at speed 0."""
         await self.animator.stop()
         parsed_colors = [hex_to_rgb(c) if isinstance(c, str) else c for c in colors[:6]]
         self.block_size = clamp(block_size, MIN_BLOCK_SIZE, MAX_BLOCK_SIZE)
@@ -529,12 +533,16 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             brightness=bright,
             bulb_mask=bulb_mask,
         )
+        # Hardware renders Solid (0x00) for alternating 1-puck palette or Blocking (0x0c) at speed 0
+        effect_name = "Solid" if self.block_size == 1 else "Blocking"
         self.state.power = True
         self.state.mode = MODE_PER_BULB
-        self.state.effect_id = HARDWARE_EFFECTS["Solid"]
+        self.state.effect_id = HARDWARE_EFFECTS[effect_name]
         self.state.speed = 0
         self.state.brightness = bright
         self.state.kelvin = None
+        self.state.wrgb_colors = None
+        self.state.scene_id = None
         self.state.colors = parsed_colors
         self.state.bulb_mask = bulb_mask
         self.state.per_bulb_frames = frames

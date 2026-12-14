@@ -1,4 +1,12 @@
-"""Pure-Python dp106 hex codec and frame generator for Enbrighten Eternity Lights."""
+"""Pure-Python dp106 hex codec and frame generator for Enbrighten Eternity Lights.
+
+Hardware dp106 layout:
+    B0 mode  B1 effect  B2B3 speed(0..1000)  B4B5 brightness(1..1000)
+    then (ncolors - 1) digit, '#', then each color as 8 hex = WWRRGGBB.
+    B0 = 0xff -> color/effect mode (1..6 colors follow)
+    B0 = 0x00 -> factory-fresh color/effect state
+    B0 = other -> built-in scene ID (no color list) or DIY scene
+"""
 
 from __future__ import annotations
 
@@ -19,10 +27,21 @@ from .const import (
     MIN_BULBS,
 )
 
-MODE_KELVIN = 0x01
-MODE_HARDWARE_EFFECT = 0x02
-MODE_PER_BULB = 0x03
-MODE_SCENE = 0x04
+MODE_COLOR = 0xFF
+MODE_HARDWARE_EFFECT = 0xFF
+MODE_KELVIN = 0xFF
+MODE_PER_BULB = 0xFF
+MODE_SCENE = 0x01
+
+# Exact Enbrighten app white presets: kelvin -> (W, R, G, B)
+WHITE_POINTS: dict[int, tuple[int, int, int, int]] = {
+    2200: (0xFF, 0x00, 0x00, 0x00),
+    2700: (0x94, 0x00, 0x4A, 0x20),
+    3000: (0x6B, 0x20, 0x65, 0x2B),
+    4000: (0x42, 0x14, 0x70, 0x36),
+    5000: (0x31, 0x1E, 0x7D, 0x44),
+    6000: (0x21, 0x30, 0x80, 0x48),
+}
 
 
 @dataclass(slots=True)
@@ -37,41 +56,29 @@ class BulbFrame:
     w: int = 0
 
     def to_hex(self) -> str:
-        """Encode puck as 10-char hex: II W R G B (index, white, red, green, blue)."""
-        idx = max(1, min(MAX_BULBS, int(self.index)))
+        """Encode puck as 8-char WWRRGGBB hex scaled by brightness."""
         scale = max(0, min(100, int(self.brightness))) / 100.0
         r = max(0, min(255, round(self.r * scale)))
         g = max(0, min(255, round(self.g * scale)))
         b = max(0, min(255, round(self.b * scale)))
         w = max(0, min(255, round(self.w * scale)))
-        return f"{idx:02x}{w:02x}{r:02x}{g:02x}{b:02x}"
-
-    @classmethod
-    def from_hex(cls, chunk: str) -> BulbFrame:
-        """Decode a 10-char hex puck frame."""
-        if len(chunk) != 10:
-            raise ValueError(f"Expected 10-char bulb hex, got {len(chunk)}")
-        idx = int(chunk[0:2], 16)
-        w = int(chunk[2:4], 16)
-        r = int(chunk[4:6], 16)
-        g = int(chunk[6:8], 16)
-        b = int(chunk[8:10], 16)
-        brightness = 100 if (r or g or b or w) else 0
-        return cls(index=idx, r=r, g=g, b=b, brightness=brightness, w=w)
+        return f"{w:02x}{r:02x}{g:02x}{b:02x}"
 
 
 @dataclass(slots=True)
 class Dp106State:
-    """Decoded representation of the Tuya dp106 payload."""
+    """Decoded representation of the Enbrighten Eternity dp106 payload."""
 
     power: bool = True
-    mode: int = MODE_HARDWARE_EFFECT
+    mode: int = MODE_COLOR
     effect_id: int = HARDWARE_EFFECTS["Solid"]
     brightness: int = 100  # 1..100 %
-    speed: int = 50  # 0..100 % (0 freezes motion)
-    direction: int = 0  # 0 = forward, 1 = reverse
+    speed: int = 0  # 0..100 % (0 freezes motion)
+    direction: int = 0  # 0 = forward, 1 = reverse (dp101)
     kelvin: int | None = None
     colors: list[tuple[int, int, int]] = field(default_factory=lambda: [(255, 255, 255)])
+    wrgb_colors: list[tuple[int, int, int, int]] | None = None
+    scene_id: int | None = None
     bulb_mask: list[int] | None = None
     per_bulb_frames: list[BulbFrame] | None = None
 
@@ -104,16 +111,34 @@ def rgb_to_hex(rgb: tuple[int, int, int]) -> str:
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+def kelvin_to_wrgb(kelvin: int) -> tuple[int, int, int, int]:
+    """Interpolate Enbrighten's hardware WHITE_POINTS (2200K..6000K) to (W, R, G, B)."""
+    k = clamp(kelvin, KELVIN_MIN, KELVIN_MAX)
+    points = sorted(WHITE_POINTS)
+    if k in WHITE_POINTS:
+        return WHITE_POINTS[k]
+    hi = next((p for p in points if p >= k), points[-1])
+    lo = next((p for p in reversed(points) if p <= k), points[0])
+    if hi == lo:
+        return WHITE_POINTS[lo]
+    t = (k - lo) / float(hi - lo)
+    a = WHITE_POINTS[lo]
+    b = WHITE_POINTS[hi]
+    return (
+        round(a[0] + (b[0] - a[0]) * t),
+        round(a[1] + (b[1] - a[1]) * t),
+        round(a[2] + (b[2] - a[2]) * t),
+        round(a[3] + (b[3] - a[3]) * t),
+    )
+
+
 def kelvin_to_rgb(kelvin: int) -> tuple[int, int, int]:
-    """Convert Kelvin (2200K..6000K) to an approximate RGB color."""
+    """Convert Kelvin (2200K..6000K) to an approximate RGB color for HA/UI display."""
     k = clamp(kelvin, KELVIN_MIN, KELVIN_MAX) / 100.0
     if k <= 66:
         r = 255.0
         g = 99.4708025861 * math.log(k) - 161.1195681661
-        if k <= 19:
-            b = 0.0
-        else:
-            b = 138.5177312231 * math.log(k - 10.0) - 305.0447927307
+        b = 0.0 if k <= 19 else 138.5177312231 * math.log(k - 10.0) - 305.0447927307
     else:
         r = 329.698727446 * ((k - 60.0) ** -0.1332047592)
         g = 288.1221695283 * ((k - 60.0) ** -0.0755148492)
@@ -121,33 +146,22 @@ def kelvin_to_rgb(kelvin: int) -> tuple[int, int, int]:
     return (clamp(round(r), 0, 255), clamp(round(g), 0, 255), clamp(round(b), 0, 255))
 
 
-def kelvin_to_warm_cool(kelvin: int) -> tuple[int, int]:
-    """Convert Kelvin (2200K..6000K) to (warm_0_255, cool_0_255) channel weights."""
-    k = clamp(kelvin, KELVIN_MIN, KELVIN_MAX)
-    ratio = (k - KELVIN_MIN) / float(KELVIN_MAX - KELVIN_MIN)
-    cool = clamp(round(ratio * 255), 0, 255)
-    warm = 255 - cool
-    return warm, cool
-
-
 def encode_bulb_mask(active_indices: Iterable[int], strand_length: int) -> str:
-    """Pack 1-based active bulb indices into a little-endian bitmask hex string."""
+    """Encode 1-based active bulb indices as Enbrighten dp104 '1'/'0' mask string."""
     length = clamp(strand_length, MIN_BULBS, MAX_BULBS)
-    byte_count = math.ceil(length / 8)
-    buf = bytearray(byte_count)
-    for idx in active_indices:
-        if 1 <= idx <= length:
-            zero_based = idx - 1
-            buf[zero_based // 8] |= 1 << (zero_based % 8)
-    return buf.hex()
+    active = set(active_indices)
+    return "".join("1" if idx in active else "0" for idx in range(1, length + 1))
 
 
-def decode_bulb_mask(mask_hex: str, strand_length: int) -> list[int]:
-    """Unpack a bitmask hex string into sorted 1-based active bulb indices."""
+def decode_bulb_mask(mask_str: str, strand_length: int) -> list[int]:
+    """Decode a dp104 '1'/'0' mask string into sorted 1-based active bulb indices."""
     length = clamp(strand_length, MIN_BULBS, MAX_BULBS)
-    if not mask_hex:
+    if not mask_str:
         return []
-    raw = bytes.fromhex(mask_hex)
+    if set(mask_str) <= {"0", "1"}:
+        return [idx for idx, ch in enumerate(mask_str[:length], start=1) if ch == "1"]
+    # Fallback hex bitmask decode
+    raw = bytes.fromhex(mask_str)
     indices: list[int] = []
     for byte_idx, byte_val in enumerate(raw):
         for bit in range(8):
@@ -160,132 +174,88 @@ def decode_bulb_mask(mask_hex: str, strand_length: int) -> list[int]:
 
 
 def encode_dp106(state: Dp106State) -> str:
-    """Serialize a Dp106State into the Enbrighten dp106 hex string format."""
-    power_flag = 0x12 if state.power else 0x02
-    mode = clamp(state.mode, 1, 255)
-    effect_id = clamp(state.effect_id, 1, 255)
-    brightness_1000 = clamp(round(clamp(state.brightness, 0, 100) * 10), 0, 1000)
-    speed = clamp(state.speed, 0, 100)
-    direction = 1 if state.direction else 0
-    kelvin = clamp(state.kelvin, KELVIN_MIN, KELVIN_MAX) if state.kelvin is not None else 0
+    """Serialize a Dp106State into the exact Enbrighten Eternity dp106 hex string."""
+    speed_1000 = clamp(round(clamp(state.speed, 0, 100) * 10), 0, 1000)
+    brightness_1000 = clamp(round(clamp(state.brightness, 1, 100) * 10), 1, 1000)
 
-    colors = list(state.colors[:MAX_COLORS]) if state.colors else [(255, 255, 255)]
-    if state.kelvin is not None and not state.colors:
-        colors = [kelvin_to_rgb(kelvin)]
+    if state.scene_id is not None:
+        b0 = clamp(state.scene_id, 1, 254)
+        b1 = clamp(state.effect_id, 0, 255)
+        return f"{b0:02x}{b1:02x}{speed_1000:04x}{brightness_1000:04x}"
 
-    header = (
-        f"{power_flag:02x}"
-        f"{mode:02x}"
-        f"{effect_id:02x}"
-        f"{brightness_1000:04x}"
-        f"{speed:02x}"
-        f"{direction:02x}"
-        f"{kelvin:04x}"
-        f"{len(colors):02x}"
-    )
+    b0 = MODE_COLOR
+    b1 = clamp(state.effect_id, 0, 255)
 
-    w_channel = 0xFF if state.kelvin is not None else 0x00
-    color_parts = []
-    for r, g, b in colors:
-        color_parts.append(
-            f"{w_channel:02x}{clamp(r, 0, 255):02x}{clamp(g, 0, 255):02x}{clamp(b, 0, 255):02x}"
-        )
+    wrgb_list: list[tuple[int, int, int, int]] = []
+    if state.wrgb_colors:
+        wrgb_list = list(state.wrgb_colors[:MAX_COLORS])
+    elif state.kelvin is not None:
+        wrgb_list = [kelvin_to_wrgb(state.kelvin)]
+    elif state.colors:
+        wrgb_list = [(0, clamp(r, 0, 255), clamp(g, 0, 255), clamp(b, 0, 255)) for r, g, b in state.colors[:MAX_COLORS]]
+    else:
+        wrgb_list = [(255, 0, 0, 0)]
 
-    segments = [header, *color_parts]
-
-    if state.bulb_mask is not None:
-        max_idx = max(state.bulb_mask) if state.bulb_mask else MIN_BULBS
-        mask_hex = encode_bulb_mask(state.bulb_mask, max(max_idx, MIN_BULBS))
-        segments.append(f"M{mask_hex}")
-
-    if state.per_bulb_frames:
-        frames_hex = "".join(frame.to_hex() for frame in state.per_bulb_frames)
-        segments.append(f"F{frames_hex}")
-
-    return "#".join(segments)
+    header = f"{b0:02x}{b1:02x}{speed_1000:04x}{brightness_1000:04x}{len(wrgb_list) - 1}"
+    color_parts = [f"{w:02x}{r:02x}{g:02x}{b:02x}" for w, r, g, b in wrgb_list]
+    return header + "#" + "#".join(color_parts)
 
 
 def decode_dp106(payload: str) -> Dp106State:
-    """Deserialize an Enbrighten dp106 hex string into a Dp106State."""
+    """Deserialize an Enbrighten Eternity dp106 hex string into a Dp106State."""
     if not payload or not isinstance(payload, str):
         raise ValueError("dp106 payload must be a non-empty string")
 
     parts = payload.strip().split("#")
     header = parts[0]
+    if len(header) < 11:
+        raise ValueError(f"Unrecognized dp106 header format: {header!r}")
 
-    # Standard Enbrighten-local 20-char (10-byte) header
-    if len(header) == 20:
-        power_flag = int(header[0:2], 16)
-        power = (power_flag & 0x10) != 0
-        mode = int(header[2:4], 16)
-        effect_id = int(header[4:6], 16)
+    b0 = int(header[0:2], 16)
+    b1 = int(header[2:4], 16)
+    if len(header) == 11:
+        speed_1000 = int(header[4:6], 16)
         brightness_1000 = int(header[6:10], 16)
-        brightness = clamp(round(brightness_1000 / 10.0), 0, 100)
-        speed = clamp(int(header[10:12], 16), 0, 100)
-        direction = int(header[12:14], 16) & 0x01
-        kelvin_raw = int(header[14:18], 16)
-        kelvin = kelvin_raw if KELVIN_MIN <= kelvin_raw <= KELVIN_MAX else None
+    else:
+        speed_1000 = int(header[4:8], 16)
+        brightness_1000 = int(header[8:12], 16)
 
-        colors: list[tuple[int, int, int]] = []
-        bulb_mask: list[int] | None = None
-        per_bulb_frames: list[BulbFrame] | None = None
+    speed = clamp(round(speed_1000 / 10.0), 0, 100)
+    brightness = clamp(round(brightness_1000 / 10.0), 1, 100)
 
-        for seg in parts[1:]:
-            if not seg:
-                continue
-            if seg.startswith("M"):
-                mask_hex = seg[1:]
-                bulb_mask = decode_bulb_mask(mask_hex, max(len(mask_hex) * 4, 1))
-            elif seg.startswith("F"):
-                raw_frames = seg[1:]
-                if len(raw_frames) % 10 != 0:
-                    raise ValueError("Invalid per-bulb frame segment length")
-                per_bulb_frames = [
-                    BulbFrame.from_hex(raw_frames[i : i + 10])
-                    for i in range(0, len(raw_frames), 10)
-                ]
-            elif len(seg) == 8:
-                r = int(seg[2:4], 16)
-                g = int(seg[4:6], 16)
-                b = int(seg[6:8], 16)
-                colors.append((r, g, b))
+    body = "".join(parts[1:])
+    wrgb_colors: list[tuple[int, int, int, int]] = []
+    rgb_colors: list[tuple[int, int, int]] = []
+    for i in range(0, len(body) - 7, 8):
+        chunk = body[i : i + 8]
+        w = int(chunk[0:2], 16)
+        r = int(chunk[2:4], 16)
+        g = int(chunk[4:6], 16)
+        b = int(chunk[6:8], 16)
+        wrgb_colors.append((w, r, g, b))
+        rgb_colors.append((r, g, b) if (r or g or b) else (255, 220, 180))
 
-        if not colors:
-            colors = [kelvin_to_rgb(kelvin)] if kelvin else [(255, 255, 255)]
-
+    if b0 in (MODE_COLOR, 0x00):
         return Dp106State(
-            power=power,
-            mode=mode,
-            effect_id=effect_id,
+            power=True,
+            mode=MODE_COLOR,
+            effect_id=b1,
             brightness=brightness,
             speed=speed,
-            direction=direction,
-            kelvin=kelvin,
-            colors=colors,
-            bulb_mask=bulb_mask,
-            per_bulb_frames=per_bulb_frames,
+            colors=rgb_colors or [(255, 255, 255)],
+            wrgb_colors=wrgb_colors or None,
         )
 
-    # Fallback parser for compact native Tuya/enbrighten2mqtt strings like '120501f403e81#00ff0000'
-    if len(header) >= 12:
-        power = int(header[0:2], 16) != 0
-        effect_id = clamp(int(header[2:4], 16), 1, len(HARDWARE_EFFECTS))
-        speed = clamp(round(int(header[4:8], 16) / 10.0), 0, 100)
-        brightness = clamp(round(int(header[8:12], 16) / 10.0), 0, 100)
-        colors = []
-        for seg in parts[1:]:
-            if len(seg) == 8:
-                colors.append((int(seg[2:4], 16), int(seg[4:6], 16), int(seg[6:8], 16)))
-        return Dp106State(
-            power=power,
-            mode=MODE_HARDWARE_EFFECT,
-            effect_id=effect_id,
-            brightness=brightness,
-            speed=speed,
-            colors=colors or [(255, 255, 255)],
-        )
-
-    raise ValueError(f"Unrecognized dp106 header format: {header!r}")
+    return Dp106State(
+        power=True,
+        mode=MODE_SCENE,
+        effect_id=b1,
+        scene_id=b0,
+        brightness=brightness,
+        speed=speed,
+        colors=rgb_colors or [(255, 255, 255)],
+        wrgb_colors=wrgb_colors or None,
+    )
 
 
 def generate_static_block_frame(
@@ -295,10 +265,7 @@ def generate_static_block_frame(
     brightness: int = 100,
     bulb_mask: list[int] | None = None,
 ) -> list[BulbFrame]:
-    """Generate a static per-bulb frame alternating palette colors every N pucks.
-
-    block_size=1 produces Alternating; block_size=2..20 produces Color Blocks.
-    """
+    """Generate a static per-bulb frame alternating palette colors every N pucks."""
     if not colors:
         raise ValueError("At least one RGB color is required")
     n_pucks = clamp(block_size, MIN_BLOCK_SIZE, MAX_BLOCK_SIZE)
@@ -321,12 +288,7 @@ def generate_calibration_frame(
     cursor: int,
     strand_length: int = CALIBRATION_TEMP_LENGTH,
 ) -> list[BulbFrame]:
-    """Generate the End-of-Strand Calibration Wizard frame.
-
-    Bulbs 1..(cursor - 1) -> dim warm white (2700K at 15%).
-    Bulb cursor -> bright green (#00FF00 at 100%).
-    Remaining bulbs -> off.
-    """
+    """Generate the End-of-Strand Calibration Wizard frame."""
     length = clamp(strand_length, MIN_BULBS, MAX_BULBS)
     pos = clamp(cursor, MIN_BULBS, length)
     warm_r, warm_g, warm_b = kelvin_to_rgb(2700)
