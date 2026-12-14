@@ -122,8 +122,8 @@ class EnbrightenTuyaClient:
         )
         dev.set_version(version)
         dev.set_socketPersistent(True)
-        dev.set_socketRetryLimit(2)
-        dev.set_socketTimeout(5)
+        dev.set_socketRetryLimit(1)
+        dev.set_socketTimeout(2)
         return dev
 
     def _ensure_device(self) -> Any:
@@ -131,8 +131,13 @@ class EnbrightenTuyaClient:
             self._device = self._create_device(self.protocol_version)
         return self._device
 
-    def _check_tuya_response(self, action: str, res: Any) -> dict[str, Any]:
+    def _check_tuya_response(
+        self, action: str, res: Any, *, allow_none: bool = False
+    ) -> dict[str, Any]:
         """Validate tinytuya response dict; raise RuntimeError on Error/Err."""
+        if allow_none and res is None:
+            self.last_response = {"status": "sent_nowait"}
+            return self.last_response
         self.last_response = res if isinstance(res, dict) else {"raw": repr(res)}
         if not isinstance(res, dict) or not res:
             raise RuntimeError(f"Tuya {action} returned empty response from {self.ip_address}")
@@ -192,14 +197,14 @@ class EnbrightenTuyaClient:
             return result
 
     async def async_set_dps(self, hass: HomeAssistant, dps: dict[int | str, Any]) -> dict[str, Any]:
-        """Send a multi-DP payload over the persistent Tuya v3.5 socket."""
+        """Send a multi-DP payload over the persistent Tuya v3.5 socket (non-blocking nowait)."""
         async with self._lock:
             def _send() -> dict[str, Any]:
                 dev = self._ensure_device()
                 str_dps = {str(k): v for k, v in dps.items()}
                 _LOGGER.debug("Sending DPs to %s (%s): %s", self.device_id, self.ip_address, str_dps)
-                raw = dev.set_multiple_values(str_dps)
-                return self._check_tuya_response("set_multiple_values", raw)
+                raw = dev.set_multiple_values(str_dps, nowait=True)
+                return self._check_tuya_response("set_multiple_values", raw, allow_none=True)
 
             try:
                 result = await hass.async_add_executor_job(_send)
@@ -222,11 +227,10 @@ class EnbrightenTuyaClient:
             return result
 
     async def async_heartbeat(self, hass: HomeAssistant) -> dict[str, Any]:
-        """Send a heartbeat / status poll on the persistent socket."""
+        """Send a single status poll/keepalive on the persistent socket."""
         async with self._lock:
             def _hb() -> dict[str, Any]:
                 dev = self._ensure_device()
-                dev.heartbeat(nowait=False)
                 raw = dev.status()
                 return self._check_tuya_response("heartbeat/status", raw)
 
@@ -406,8 +410,9 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return merged
 
     async def _async_push_state(self, extra_dps: dict[int, Any] | None = None) -> None:
-        """Encode dp106 and push to controller."""
+        """Encode dp106, update HA state optimistically, and push to controller."""
         self.raw_dp106 = encode_dp106(self.state)
+        self._publish_state()
         payload: dict[int | str, Any] = {
             DP_POWER: self.state.power,
             DP_STATE: self.raw_dp106,
@@ -422,7 +427,7 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.client.connected = False
             self.client.last_error = str(err)
             _LOGGER.warning("Failed pushing DP payload to %s: %s", self.device_id, err)
-        self._publish_state()
+            self._publish_state()
 
     async def _async_send_per_bulb_frames(self, frames: list[BulbFrame]) -> None:
         """Callback used by CustomAnimator to stream per-bulb dp106 frames."""

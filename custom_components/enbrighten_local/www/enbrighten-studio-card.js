@@ -170,6 +170,9 @@ class EnbrightenStudioCard extends HTMLElement {
     this._calibrationOpen = false;
     this._saveModalOpen = false;
     this._editingPalette = false;
+    this._lastHassFingerprint = null;
+    this._isDragging = false;
+    this._pendingRender = false;
   }
 
   setConfig(config) {
@@ -193,10 +196,10 @@ class EnbrightenStudioCard extends HTMLElement {
       this._animTimer = window.setInterval(() => {
         const snap = this._snapshot();
         if (snap.power && snap.speed > 0 && !this._calibrationOpen) {
-          this._phase += 0.04 + (snap.speed / 100) * 0.22;
+          this._phase += 0.05 + (snap.speed / 100) * 0.25;
           this._updateRooflineSvg(snap);
         }
-      }, 65);
+      }, 90);
     }
     this._render();
   }
@@ -208,13 +211,40 @@ class EnbrightenStudioCard extends HTMLElement {
     }
   }
 
+  _computeHassFingerprint(hass) {
+    if (!hass?.states) return "";
+    const keys = [
+      this._config.entity,
+      this._config.speed_entity,
+      this._config.block_size_entity,
+      this._config.strand_length_entity,
+      this._config.scene_entity,
+      this._config.diagnostics_entity,
+    ];
+    return keys
+      .map((k) => {
+        const st = hass.states[k];
+        return st ? `${k}:${st.state}:${st.last_updated}` : `${k}:none`;
+      })
+      .join("|");
+  }
+
   set hass(hass) {
     this._hass = hass;
+    const fp = this._computeHassFingerprint(hass);
+    if (fp === this._lastHassFingerprint) {
+      return;
+    }
+    this._lastHassFingerprint = fp;
     const snap = this._snapshot();
     if (Array.isArray(snap.colors) && snap.colors.length > 0 && !this._editingPalette) {
       this._palette = snap.colors.map(sanitizeColor);
     }
     this._calibrationOpen = Boolean(snap.calibration && snap.calibration.active);
+    if (this._isDragging) {
+      this._pendingRender = true;
+      return;
+    }
     this._render();
   }
 
@@ -433,7 +463,9 @@ class EnbrightenStudioCard extends HTMLElement {
     for (const p of pts) {
       const { color, opacity, glow } = this._getPuckVisual(p.idx, displayCount, snap);
       if (glow) {
-        halos += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="${color}" fill-opacity="${(opacity * 0.25).toFixed(2)}" />`;
+        halos += `<circle class="puck-halo" data-idx="${p.idx}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="${color}" fill-opacity="${(opacity * 0.25).toFixed(2)}" />`;
+      } else {
+        halos += `<circle class="puck-halo" data-idx="${p.idx}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9" fill="${color}" fill-opacity="0" />`;
       }
       pucks += `<circle class="puck-hit" data-idx="${p.idx}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.8" fill="${color}" fill-opacity="${opacity.toFixed(2)}" stroke="rgba(255,255,255,0.28)" stroke-width="0.9"><title>Bulb #${p.idx}</title></circle>`;
     }
@@ -448,10 +480,23 @@ class EnbrightenStudioCard extends HTMLElement {
   _updateRooflineSvg(snap) {
     const svg = this.shadowRoot?.getElementById("roofline-svg");
     if (!svg) return;
-    svg.innerHTML = this._buildRooflineInnerHtml(snap);
-    svg.querySelectorAll(".puck-hit").forEach((el) => {
-      el.addEventListener("click", () => this._handlePuckClick(Number(el.dataset.idx)));
-    });
+    const displayCount = Math.max(6, Math.min(60, snap.strandLength || 36));
+    const puckEls = svg.querySelectorAll(".puck-hit");
+    const haloEls = svg.querySelectorAll(".puck-halo");
+    if (puckEls.length !== displayCount || haloEls.length !== displayCount) {
+      svg.innerHTML = this._buildRooflineInnerHtml(snap);
+      svg.querySelectorAll(".puck-hit").forEach((el) => {
+        el.addEventListener("click", () => this._handlePuckClick(Number(el.dataset.idx)));
+      });
+      return;
+    }
+    for (let i = 0; i < displayCount; i++) {
+      const { color, opacity, glow } = this._getPuckVisual(i + 1, displayCount, snap);
+      puckEls[i].setAttribute("fill", color);
+      puckEls[i].setAttribute("fill-opacity", opacity.toFixed(2));
+      haloEls[i].setAttribute("fill", color);
+      haloEls[i].setAttribute("fill-opacity", glow ? (opacity * 0.25).toFixed(2) : "0");
+    }
   }
 
   _handlePuckClick(index) {
@@ -497,6 +542,8 @@ class EnbrightenStudioCard extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot) return;
+    const prevScenesScroll = this.shadowRoot.querySelector(".scenes-grid")?.scrollTop || 0;
+    const prevCatScroll = this.shadowRoot.querySelector(".cat-strip")?.scrollLeft || 0;
     const snap = this._snapshot();
     const allScenes = Object.values(snap.scenes || FALLBACK_SCENES);
     const categories = ["All", "Architectural", "Holidays", "Seasons", "Celebration", "Custom"];
@@ -571,6 +618,8 @@ class EnbrightenStudioCard extends HTMLElement {
       <style>
         :host {
           display: block;
+          touch-action: pan-y;
+          -webkit-tap-highlight-color: transparent;
           font-family: var(--paper-font-body1_-_font-family, var(--ha-font-family-body, system-ui, -apple-system, sans-serif));
           font-variant-numeric: tabular-nums;
           --eb-card-bg: var(--ha-card-background, var(--card-background-color, #ffffff));
@@ -646,6 +695,7 @@ class EnbrightenStudioCard extends HTMLElement {
           background: ${snap.connected ? "var(--success-color, #4caf50)" : "var(--error-color, #db4437)"};
           flex-shrink: 0;
         }
+        button, .puck-hit { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         .btn {
           border: 1px solid var(--eb-divider);
           background: transparent;
@@ -1037,6 +1087,10 @@ class EnbrightenStudioCard extends HTMLElement {
     `;
 
     this._bindEvents(snap);
+    const gridEl = this.shadowRoot.querySelector(".scenes-grid");
+    if (gridEl && prevScenesScroll) gridEl.scrollTop = prevScenesScroll;
+    const catEl = this.shadowRoot.querySelector(".cat-strip");
+    if (catEl && prevCatScroll) catEl.scrollLeft = prevCatScroll;
   }
 
   _bindEvents(snap) {
@@ -1082,18 +1136,43 @@ class EnbrightenStudioCard extends HTMLElement {
       el.addEventListener("click", () => this._toggleSection(el.dataset.acc));
     });
 
-    root.getElementById("slider-dim")?.addEventListener("change", (e) => {
-      const pct = Number(e.target.value);
+    const bindSlider = (id, onCommit) => {
+      const el = root.getElementById(id);
+      if (!el) return;
+      const startDrag = () => { this._isDragging = true; };
+      const endDrag = () => {
+        this._isDragging = false;
+        if (this._pendingRender) {
+          this._pendingRender = false;
+          this._render();
+        }
+      };
+      el.addEventListener("pointerdown", startDrag);
+      el.addEventListener("touchstart", startDrag, { passive: true });
+      el.addEventListener("input", (e) => {
+        const strong = el.closest(".row")?.querySelector("label strong");
+        if (strong) {
+          strong.textContent = id === "slider-block" ? String(e.target.value) : `${e.target.value}%`;
+        }
+      });
+      el.addEventListener("change", (e) => {
+        onCommit(Number(e.target.value));
+        endDrag();
+      });
+      el.addEventListener("pointercancel", endDrag);
+    };
+
+    bindSlider("slider-dim", (pct) => {
       this._callService("light", "turn_on", {
         entity_id: this._config.entity,
         brightness: Math.round((pct / 100) * 255),
       });
     });
 
-    root.getElementById("slider-speed")?.addEventListener("change", (e) => {
+    bindSlider("slider-speed", (val) => {
       this._callService("number", "set_value", {
         entity_id: this._config.speed_entity,
-        value: Number(e.target.value),
+        value: val,
       });
     });
 
@@ -1115,10 +1194,10 @@ class EnbrightenStudioCard extends HTMLElement {
       });
     });
 
-    root.getElementById("slider-block")?.addEventListener("change", (e) => {
+    bindSlider("slider-block", (val) => {
       this._callService("number", "set_value", {
         entity_id: this._config.block_size_entity,
-        value: Number(e.target.value),
+        value: val,
       });
     });
 
