@@ -3,30 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Enbrighten Eternity Studio Card: Interactive UX Mockup</title>
+  <title>Enbrighten Eternity Studio Card: Native HA Theme Preview</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
-    .studio-shell {
-      --ha-card: #13161d;
-      --ha-well: #0d1016;
-      --ha-elevated: #1a1f29;
-      --ha-hover: rgba(255, 255, 255, 0.06);
-      --ha-border: rgba(255, 255, 255, 0.08);
-      --ha-border-strong: rgba(255, 255, 255, 0.16);
-      --ha-text: #f1f4f9;
-      --ha-text-2: #9aa5b8;
-      --ha-muted: #768299;
-      --ha-accent: #f5a623;
-      --ha-accent-soft: rgba(245, 166, 35, 0.16);
-      --ha-accent-border: rgba(245, 166, 35, 0.5);
-      --ease: cubic-bezier(0.22, 1, 0.36, 1);
-      font-variant-numeric: tabular-nums;
+    .ha-theme-light {
+      --ha-card-background: #ffffff;
+      --secondary-background-color: #f4f5f7;
+      --primary-text-color: #212121;
+      --secondary-text-color: #6b7280;
+      --divider-color: rgba(0, 0, 0, 0.12);
+      --primary-color: #03a9f4;
+      --state-light-active-color: #f59e0b;
+      --text-primary-color: #ffffff;
+      --ha-card-border-radius: 14px;
+      --ha-canvas: #eef1f5;
+    }
+
+    .ha-theme-dark {
+      --ha-card-background: #1c1c1e;
+      --secondary-background-color: #262629;
+      --primary-text-color: #f3f4f6;
+      --secondary-text-color: #9ca3af;
+      --divider-color: rgba(255, 255, 255, 0.11);
+      --primary-color: #03a9f4;
+      --state-light-active-color: #fbbf24;
+      --text-primary-color: #ffffff;
+      --ha-card-border-radius: 14px;
+      --ha-canvas: #111113;
+    }
+
+    .ha-canvas-wrap {
+      background: var(--ha-canvas);
+      border-radius: 18px;
+      padding: 18px;
+      transition: background-color 180ms ease;
     }
 
     .card-frame {
-      max-width: 680px;
+      max-width: 660px;
       margin: 0 auto;
-      transition: max-width 220ms var(--ease);
+      transition: max-width 200ms ease;
     }
 
     .card-frame.mobile {
@@ -34,18 +50,105 @@
     }
 
     .ha-card {
-      background: var(--ha-card);
-      color: var(--ha-text);
-      border: 1px solid var(--ha-border);
-      border-radius: 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+      background: var(--ha-card-background);
+      color: var(--primary-text-color);
+      border: 1px solid var(--divider-color);
+      border-radius: var(--ha-card-border-radius);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
       overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ha-light-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      background: var(--secondary-background-color);
+      color: var(--secondary-text-color);
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 120ms ease;
+    }
+
+    .ha-light-btn.on {
+      background: color-mix(in srgb, var(--state-light-active-color) 22%, transparent);
+      color: var(--state-light-active-color);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--state-light-active-color) 45%, transparent) inset;
+    }
+
+    .ha-btn {
+      border: 1px solid var(--divider-color);
+      background: transparent;
+      color: var(--primary-text-color);
+      padding: 6px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .ha-btn:hover {
+      background: var(--secondary-background-color);
+    }
+
+    .ha-btn.primary {
+      background: var(--primary-color);
+      border-color: var(--primary-color);
+      color: var(--text-primary-color);
+      font-weight: 600;
+    }
+
+    .cat-tab {
+      border: 1px solid var(--divider-color);
+      background: transparent;
+      color: var(--secondary-text-color);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .cat-tab.active {
+      background: var(--primary-color);
+      border-color: var(--primary-color);
+      color: #ffffff;
+    }
+
+    .scene-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--divider-color);
+      background: var(--secondary-background-color);
+      color: var(--primary-text-color);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .scene-tile.active {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 1px var(--primary-color) inset;
+    }
+
+    .scene-puck {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(127, 127, 127, 0.45);
     }
 
     .segmented {
       display: inline-flex;
-      background: var(--ha-well);
-      border: 1px solid var(--ha-border);
+      background: var(--secondary-background-color);
+      border: 1px solid var(--divider-color);
       border-radius: 10px;
       padding: 3px;
       gap: 2px;
@@ -54,221 +157,39 @@
     .segmented button {
       border: none;
       background: transparent;
-      color: var(--ha-text-2);
+      color: var(--secondary-text-color);
       font-size: 13px;
       font-weight: 500;
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 7px;
       cursor: pointer;
-      transition: background-color 160ms var(--ease), color 160ms var(--ease);
-    }
-
-    .segmented button:hover {
-      color: var(--ha-text);
     }
 
     .segmented button.active {
-      background: var(--ha-elevated);
-      color: var(--ha-text);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    }
-
-    .ghost-btn {
-      border: 1px solid var(--ha-border);
-      background: transparent;
-      color: var(--ha-text-2);
-      font-size: 13px;
-      font-weight: 500;
-      padding: 7px 12px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
-    }
-
-    .ghost-btn:hover {
-      background: var(--ha-hover);
-      color: var(--ha-text);
-      border-color: var(--ha-border-strong);
-    }
-
-    .primary-btn {
-      border: 1px solid var(--ha-accent-border);
-      background: var(--ha-accent);
-      color: #120d05;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 140ms var(--ease), opacity 140ms var(--ease);
-    }
-
-    .primary-btn:hover {
-      opacity: 0.92;
-    }
-
-    .primary-btn:active {
-      transform: scale(0.98);
-    }
-
-    .power-switch {
-      position: relative;
-      width: 48px;
-      height: 28px;
-      border-radius: 999px;
-      border: 1px solid var(--ha-border-strong);
-      background: var(--ha-well);
-      cursor: pointer;
-      padding: 0;
-      transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
-    }
-
-    .power-switch.on {
-      background: var(--ha-accent);
-      border-color: var(--ha-accent);
-    }
-
-    .power-switch .thumb {
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 20px;
-      height: 20px;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
-      transition: transform 180ms var(--ease);
-    }
-
-    .power-switch.on .thumb {
-      transform: translateX(20px);
-    }
-
-    .roofline-stage {
-      margin: 0 20px 18px;
-      border-radius: 16px;
-      background: linear-gradient(180deg, #0b101b 0%, #101624 58%, #0b0e14 100%);
-      border: 1px solid var(--ha-border);
-      padding: 14px 16px 12px;
-      overflow: hidden;
-    }
-
-    .puck-hit {
-      cursor: pointer;
-      transition: transform 120ms var(--ease);
-      transform-box: fill-box;
-      transform-origin: center;
-    }
-
-    .puck-hit:hover {
-      transform: scale(1.35);
-    }
-
-    .scene-tile {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--ha-border);
-      background: var(--ha-well);
-      color: var(--ha-text);
-      text-align: left;
-      cursor: pointer;
-      transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 140ms var(--ease);
-    }
-
-    .scene-tile:hover {
-      background: var(--ha-elevated);
-      border-color: var(--ha-border-strong);
-    }
-
-    .scene-tile.active {
-      border-color: var(--ha-accent-border);
-      background: linear-gradient(180deg, rgba(245, 166, 35, 0.12) 0%, var(--ha-elevated) 100%);
-      box-shadow: 0 0 0 1px var(--ha-accent-border) inset;
-    }
-
-    .scene-puck {
-      width: 13px;
-      height: 13px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      flex-shrink: 0;
-    }
-
-    .acc-item {
-      border-bottom: 1px solid var(--ha-border);
-    }
-
-    .acc-item:last-child {
-      border-bottom: none;
-    }
-
-    .acc-chevron {
-      color: var(--ha-muted);
-      transition: transform 180ms var(--ease);
-      display: inline-block;
-    }
-
-    .acc-item.open .acc-chevron {
-      transform: rotate(180deg);
-    }
-
-    .acc-body {
-      display: none;
-      padding: 2px 20px 18px;
-    }
-
-    .acc-item.open .acc-body {
-      display: block;
-    }
-
-    input[type="range"].studio-range {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: var(--ha-well);
-      border: 1px solid var(--ha-border);
-      outline: none;
-      cursor: pointer;
-    }
-
-    input[type="range"].studio-range::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--ha-text);
-      border: 2px solid var(--ha-accent);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      background: var(--ha-card-background);
+      color: var(--primary-text-color);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
     }
 
     .effect-option {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 9px;
+      border-radius: 8px;
       border: 1px solid transparent;
-      background: var(--ha-well);
-      color: var(--ha-text-2);
+      background: var(--secondary-background-color);
+      color: var(--secondary-text-color);
       font-size: 13px;
       font-weight: 500;
-      padding: 8px 10px;
-      border-radius: 8px;
       cursor: pointer;
       text-align: left;
-      transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
-    }
-
-    .effect-option:hover {
-      background: var(--ha-elevated);
-      color: var(--ha-text);
     }
 
     .effect-option.active {
-      background: var(--ha-accent-soft);
-      border-color: var(--ha-accent-border);
-      color: var(--ha-text);
+      border-color: var(--primary-color);
+      background: color-mix(in srgb, var(--primary-color) 16%, transparent);
+      color: var(--primary-text-color);
       font-weight: 600;
     }
 
@@ -277,262 +198,179 @@
       grid-template-columns: repeat(6, 1fr);
       border-radius: 10px;
       overflow: hidden;
-      border: 1px solid var(--ha-border);
+      border: 1px solid var(--divider-color);
       background: linear-gradient(90deg, #ff9329 0%, #ffb463 22%, #ffcb8e 42%, #ffe3c2 62%, #fff3e6 82%, #e8f1ff 100%);
     }
 
     .kelvin-stop {
       border: none;
       background: transparent;
-      color: #181410;
+      color: #1a1612;
       font-size: 13px;
       font-weight: 600;
-      padding: 10px 4px;
+      padding: 9px 4px;
       cursor: pointer;
-      transition: background-color 140ms var(--ease);
-    }
-
-    .kelvin-stop:hover {
-      background: rgba(255, 255, 255, 0.25);
     }
 
     .kelvin-stop.active {
-      box-shadow: 0 0 0 2px #13161d inset;
-      background: rgba(255, 255, 255, 0.38);
+      box-shadow: 0 0 0 2px #1a1612 inset;
     }
 
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 7, 11, 0.78);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 100;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition-duration: 0.01ms !important;
-      }
-    }
+    .acc-body { display: none; padding: 0 16px 14px; }
+    .acc-item.open .acc-body { display: block; }
+    .acc-item.open .acc-chev { transform: rotate(180deg); }
+    .acc-chev { transition: transform 160ms ease; display: inline-block; }
+    .puck-hit { cursor: pointer; transition: transform 120ms ease; transform-box: fill-box; transform-origin: center; }
+    .puck-hit:hover { transform: scale(1.35); }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
-  <div class="studio-shell">
-    <!-- Top viewport preview bar -->
-    <div class="max-w-[680px] mx-auto mb-4 flex flex-wrap items-center justify-between gap-3">
-      <span class="text-[13px] text-[var(--muted-foreground)] font-medium">
-        Enbrighten Eternity Studio: Interactive UX Mockup (puck swatches, no cones, 21 live effect sims)
-      </span>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4">
+  <div class="max-w-[700px] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2">
+    <span class="text-[13px] text-[var(--muted-foreground)] font-medium">
+      Native HA Theme Preview (Light &amp; Dark adaptive)
+    </span>
+    <div class="flex items-center gap-2">
       <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--card)] border border-[var(--border)]">
-        <button id="vp-desktop" class="px-3 py-1.5 rounded-md text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
-          Desktop card
-        </button>
-        <button id="vp-mobile" class="px-3 py-1.5 rounded-md text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer">
-          Mobile 390px
-        </button>
+        <button id="theme-light" class="px-2.5 py-1 rounded text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">HA Light</button>
+        <button id="theme-dark" class="px-2.5 py-1 rounded text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer">HA Dark</button>
+      </div>
+      <div class="flex items-center gap-1 p-1 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+        <button id="vp-desktop" class="px-2.5 py-1 rounded text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Desktop</button>
+        <button id="vp-mobile" class="px-2.5 py-1 rounded text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer">390px</button>
       </div>
     </div>
+  </div>
 
+  <div class="max-w-[700px] mx-auto ha-canvas-wrap ha-theme-light" id="theme-root">
     <div class="card-frame" id="card-frame">
       <div class="ha-card">
-        <!-- 1. Header -->
-        <div class="flex items-center justify-between gap-3 px-5 pt-4 pb-3.5">
-          <div class="min-w-0">
-            <h1 class="text-[18px] font-semibold tracking-[-0.02em] text-[#f1f4f9] m-0">
-              Eternity Eave Lights
-            </h1>
-            <div class="mt-0.5 flex items-center gap-2 text-[13px] text-[#9aa5b8]">
-              <span id="status-dot" class="w-2 h-2 rounded-full bg-[#34d399] shadow-[0_0_8px_rgba(52,211,153,0.65)] shrink-0"></span>
-              <span id="status-text" class="truncate">Local LAN · Seahawks · 90%</span>
-            </div>
-          </div>
-          <div class="flex items-center gap-2.5 shrink-0">
-            <button class="ghost-btn" id="btn-open-cal">Calibrate strand</button>
-            <button class="power-switch on" id="btn-power" aria-label="Toggle master power">
-              <span class="thumb"></span>
+        <!-- Header with Top-Left Standard HA Light Button -->
+        <div class="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button class="ha-light-btn on" id="btn-power" title="Toggle power">
+              <svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm-2 18a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1h-4v1z"/>
+              </svg>
             </button>
-          </div>
-        </div>
-
-        <!-- 2. Architectural Night-Sky Roofline Preview (Pucks Only, No Cones) -->
-        <div class="roofline-stage">
-          <svg class="block w-full h-auto select-none" id="roofline-svg" viewBox="0 0 640 120" aria-label="Interactive roofline LED preview"></svg>
-          <div class="mt-2.5 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#9aa5b8]">
-            <div class="flex flex-wrap items-center gap-3.5">
-              <span><strong class="text-[#f1f4f9] font-medium">Left eave</strong> 1–12</span>
-              <span><strong class="text-[#f1f4f9] font-medium">Center peak</strong> 13–24</span>
-              <span><strong class="text-[#f1f4f9] font-medium">Right eave</strong> 25–36</span>
+            <div class="min-w-0">
+              <h1 class="text-[16px] font-semibold m-0 leading-tight">Eternity Eave Lights</h1>
+              <div class="mt-0.5 flex items-center gap-1.5 text-[13px]" style="color:var(--secondary-text-color)">
+                <span id="status-dot" class="w-2 h-2 rounded-full bg-[#4caf50] shrink-0"></span>
+                <span id="status-text" class="truncate">Classic Christmas · 90%</span>
+              </div>
             </div>
-            <span id="puck-hint">Click any puck to toggle or paint</span>
+          </div>
+          <button class="ha-btn" id="btn-open-cal">Calibrate strand</button>
+        </div>
+
+        <!-- Roofline Preview (Pucks Only, No Cones) -->
+        <div class="mx-4 mb-3.5 rounded-xl px-3.5 pt-3 pb-2.5" style="background:linear-gradient(180deg,#0d121d 0%,#141b2b 65%,#0c1018 100%);border:1px solid var(--divider-color);">
+          <svg class="block w-full h-auto select-none" id="roofline-svg" viewBox="0 0 640 120"></svg>
+          <div class="mt-2 pt-2 border-t border-white/10 flex flex-wrap justify-between gap-2 text-[13px] text-[#a6b2c6]">
+            <span><strong class="text-white font-medium">Left eave</strong> 1–12 · <strong class="text-white font-medium">Center peak</strong> 13–24 · <strong class="text-white font-medium">Right eave</strong> 25–36</span>
+            <span>Click any puck</span>
           </div>
         </div>
 
-        <!-- 3. Scenes Grid (Front & Center, Discrete Color Pucks) -->
-        <div class="px-5 pb-4">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <h2 class="text-[14px] font-semibold text-[#f1f4f9] m-0">Scenes</h2>
-            <button class="ghost-btn" id="btn-open-save">Save current</button>
+        <!-- Scenes Grid with Category Tabs -->
+        <div class="px-4 pb-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-[14px] font-semibold m-0">Scenes</h2>
+            <button class="ha-btn" id="btn-open-save">Save current</button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="scenes-grid"></div>
+          <div class="flex gap-1.5 overflow-x-auto pb-2 mb-1" id="cat-strip"></div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[250px] overflow-y-auto" id="scenes-grid"></div>
         </div>
 
-        <!-- 4. Hairline Tuning Accordions -->
-        <div class="border-t border-white/[0.08]">
-          <!-- Speed & Dimming -->
-          <div class="acc-item open" data-acc="speed">
-            <button class="acc-trigger w-full flex items-center justify-between px-5 py-3.5 bg-transparent border-0 text-[#f1f4f9] text-[14px] font-semibold cursor-pointer text-left hover:bg-white/[0.025]">
+        <!-- Accordions (NO Summary Text Next to Collapse) -->
+        <div style="border-top:1px solid var(--divider-color);">
+          <div class="acc-item open" style="border-bottom:1px solid var(--divider-color);">
+            <button class="acc-trigger w-full flex items-center justify-between px-4 py-3.5 bg-transparent border-0 text-left text-[14px] font-semibold cursor-pointer" style="color:var(--primary-text-color);">
               <span>Speed &amp; dimming</span>
-              <span class="font-normal text-[#9aa5b8] text-[13px] ml-auto mr-3" id="sum-speed">90% · Frozen (0%)</span>
-              <span class="acc-chevron">▾</span>
+              <span class="acc-chev" style="color:var(--secondary-text-color);">▾</span>
             </button>
             <div class="acc-body">
-              <div class="flex flex-wrap items-center justify-between gap-3 my-3">
-                <div class="min-w-[132px] text-[14px] text-[#9aa5b8] flex justify-between gap-2">
-                  <span>Dimming</span><strong class="text-[#f1f4f9] font-semibold" id="val-dim">90%</strong>
-                </div>
-                <div class="flex-1 min-w-[160px] flex items-center gap-2.5">
-                  <input type="range" class="studio-range" id="slider-dim" min="1" max="100" value="90" />
-                </div>
+              <div class="flex flex-wrap items-center gap-3 my-2.5">
+                <span class="min-w-[130px] text-[14px] flex justify-between" style="color:var(--secondary-text-color);">
+                  <span>Dimming</span><strong style="color:var(--primary-text-color);" id="val-dim">90%</strong>
+                </span>
+                <input type="range" id="slider-dim" min="1" max="100" value="90" class="flex-1 min-w-[140px] cursor-pointer" style="accent-color:var(--primary-color);" />
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-3 my-3">
-                <div class="min-w-[132px] text-[14px] text-[#9aa5b8] flex justify-between gap-2">
-                  <span>Motion speed</span><strong class="text-[#f1f4f9] font-semibold" id="val-speed">0%</strong>
-                </div>
-                <div class="flex-1 min-w-[160px] flex items-center gap-2.5">
-                  <input type="range" class="studio-range" id="slider-speed" min="0" max="100" value="0" />
-                  <button class="ghost-btn shrink-0" id="btn-freeze">Freeze (0%)</button>
-                </div>
+              <div class="flex flex-wrap items-center gap-3 my-2.5">
+                <span class="min-w-[130px] text-[14px] flex justify-between" style="color:var(--secondary-text-color);">
+                  <span>Motion speed</span><strong style="color:var(--primary-text-color);" id="val-speed">0%</strong>
+                </span>
+                <input type="range" id="slider-speed" min="0" max="100" value="0" class="flex-1 min-w-[140px] cursor-pointer" style="accent-color:var(--primary-color);" />
               </div>
             </div>
           </div>
 
-          <!-- Effects & Static Strand Patterns -->
-          <div class="acc-item open" data-acc="effects">
-            <button class="acc-trigger w-full flex items-center justify-between px-5 py-3.5 bg-transparent border-0 text-[#f1f4f9] text-[14px] font-semibold cursor-pointer text-left hover:bg-white/[0.025]">
+          <div class="acc-item open" style="border-bottom:1px solid var(--divider-color);">
+            <button class="acc-trigger w-full flex items-center justify-between px-4 py-3.5 bg-transparent border-0 text-left text-[14px] font-semibold cursor-pointer" style="color:var(--primary-text-color);">
               <span>Effects &amp; static patterns</span>
-              <span class="font-normal text-[#9aa5b8] text-[13px] ml-auto mr-3" id="sum-effects">Color Blocks (3 pucks)</span>
-              <span class="acc-chevron">▾</span>
+              <span class="acc-chev" style="color:var(--secondary-text-color);">▾</span>
             </button>
             <div class="acc-body">
-              <div class="flex flex-wrap items-center justify-between gap-3 mt-1 mb-3">
-                <span class="text-[14px] text-[#9aa5b8]">Static strand pattern</span>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="text-[14px]" style="color:var(--secondary-text-color);">Static strand pattern</span>
                 <div class="segmented" id="seg-pattern">
-                  <button data-pat="Alternating">Alternating</button>
-                  <button data-pat="Color Blocks" class="active">Color Blocks</button>
+                  <button data-pat="Alternating" class="active">Alternating</button>
+                  <button data-pat="Color Blocks">Color Blocks</button>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-3 my-3">
-                <div class="min-w-[140px] text-[14px] text-[#9aa5b8] flex justify-between gap-2">
-                  <span>Pucks per block</span><strong class="text-[#f1f4f9] font-semibold" id="val-block">3 pucks</strong>
-                </div>
-                <div class="flex-1 min-w-[160px]">
-                  <input type="range" class="studio-range" id="slider-block" min="1" max="20" value="3" />
-                </div>
+              <div class="flex flex-wrap items-center gap-3 my-2.5">
+                <span class="min-w-[130px] text-[14px] flex justify-between" style="color:var(--secondary-text-color);">
+                  <span>Pucks per block</span><strong style="color:var(--primary-text-color);" id="val-block">1</strong>
+                </span>
+                <input type="range" id="slider-block" min="1" max="20" value="1" class="flex-1 min-w-[140px] cursor-pointer" style="accent-color:var(--primary-color);" />
               </div>
-              <div id="effect-desc" class="text-[13px] text-[#9aa5b8] bg-[#0d1016] border border-white/[0.06] rounded-lg px-3 py-2 mb-3">
-                Color Blocks: Groups pucks into static repeating segments of N pucks per palette color without motion.
-              </div>
-              <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5" id="effects-grid"></div>
+              <div id="effect-desc" class="text-[13px] rounded-lg px-2.5 py-2 mb-2.5" style="background:var(--secondary-background-color);color:var(--secondary-text-color);"></div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5" id="effects-grid"></div>
             </div>
           </div>
 
-          <!-- Color Palette & Kelvin Presets -->
-          <div class="acc-item" data-acc="colors">
-            <button class="acc-trigger w-full flex items-center justify-between px-5 py-3.5 bg-transparent border-0 text-[#f1f4f9] text-[14px] font-semibold cursor-pointer text-left hover:bg-white/[0.025]">
+          <div class="acc-item" style="border-bottom:1px solid var(--divider-color);">
+            <button class="acc-trigger w-full flex items-center justify-between px-4 py-3.5 bg-transparent border-0 text-left text-[14px] font-semibold cursor-pointer" style="color:var(--primary-text-color);">
               <span>Color palette &amp; Kelvin presets</span>
-              <span class="font-normal text-[#9aa5b8] text-[13px] ml-auto mr-3" id="sum-colors">3 RGB stops</span>
-              <span class="acc-chevron">▾</span>
+              <span class="acc-chev" style="color:var(--secondary-text-color);">▾</span>
             </button>
             <div class="acc-body">
               <div class="kelvin-bar my-2" id="kelvin-bar"></div>
-              <div class="flex flex-wrap items-center gap-2 my-3" id="palette-row"></div>
-              <div class="flex items-center gap-2">
-                <button class="ghost-btn" id="btn-add-stop">Add color stop</button>
-                <button class="primary-btn" id="btn-apply-palette">Apply palette</button>
+              <div class="flex flex-wrap gap-2 my-2.5" id="palette-row"></div>
+              <div class="flex gap-2">
+                <button class="ha-btn" id="btn-add-stop">Add color stop</button>
+                <button class="ha-btn primary" id="btn-apply-palette">Apply palette</button>
               </div>
             </div>
           </div>
 
-          <!-- Per-Bulb & Roof Zone Programming -->
-          <div class="acc-item" data-acc="zones">
-            <button class="acc-trigger w-full flex items-center justify-between px-5 py-3.5 bg-transparent border-0 text-[#f1f4f9] text-[14px] font-semibold cursor-pointer text-left hover:bg-white/[0.025]">
+          <div class="acc-item">
+            <button class="acc-trigger w-full flex items-center justify-between px-4 py-3.5 bg-transparent border-0 text-left text-[14px] font-semibold cursor-pointer" style="color:var(--primary-text-color);">
               <span>Per-bulb &amp; roof zone programming</span>
-              <span class="font-normal text-[#9aa5b8] text-[13px] ml-auto mr-3" id="sum-zones">All eaves</span>
-              <span class="acc-chevron">▾</span>
+              <span class="acc-chev" style="color:var(--secondary-text-color);">▾</span>
             </button>
             <div class="acc-body">
-              <div class="flex flex-wrap items-center justify-between gap-3 mt-1 mb-3">
-                <span class="text-[14px] text-[#9aa5b8]">Active roof zone</span>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="text-[14px]" style="color:var(--secondary-text-color);">Active roof zone</span>
                 <div class="segmented" id="seg-zone">
                   <button data-zone="all" class="active">All eaves</button>
                   <button data-zone="peaks">Peaks only</button>
                   <button data-zone="corners">Corners only</button>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center justify-between gap-3 my-3">
-                <span class="text-[14px] text-[#9aa5b8]">Puck click action</span>
-                <div class="flex flex-wrap items-center gap-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[14px]" style="color:var(--secondary-text-color);">Puck click action</span>
+                <div class="flex items-center gap-2">
                   <div class="segmented" id="seg-click">
                     <button data-click="toggle" class="active">Toggle</button>
                     <button data-click="paint">Paint</button>
                   </div>
-                  <input type="color" id="input-paint" value="#69BE28" class="w-8 h-8 border-0 bg-transparent cursor-pointer" title="Paint color" />
-                  <button class="ghost-btn" id="btn-clear-pucks">Clear overrides</button>
+                  <input type="color" id="input-paint" value="#69BE28" class="w-7 h-7 border-0 bg-transparent cursor-pointer" />
+                  <button class="ha-btn" id="btn-clear-pucks">Clear</button>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- End-of-Strand Calibration Wizard Modal -->
-    <div class="modal-backdrop" id="modal-cal">
-      <div class="w-full max-w-[440px] bg-[#13161d] text-[#f1f4f9] border border-white/[0.16] rounded-[18px] p-5 shadow-2xl">
-        <h3 class="text-[18px] font-semibold m-0 mb-2">End-of-Strand Calibration Wizard</h3>
-        <p class="text-[14px] text-[#9aa5b8] m-0 mb-4">
-          Strand length is temporarily set to 150. Bulbs 1 through cursor-1 glow dim 2700K white; the cursor puck glows bright green. Step until green sits on your final physical puck.
-        </p>
-        <div class="text-center p-4 bg-[#0d1016] border border-white/[0.08] rounded-xl mb-3.5">
-          <div class="text-[32px] font-bold text-[#4ade80] tracking-[-0.03em]" id="cal-cursor">Bulb #36</div>
-          <div class="text-[13px] text-[#9aa5b8] mt-0.5" id="cal-landmarks">Landmarks tagged: 0</div>
-        </div>
-        <div class="flex flex-wrap justify-center gap-2 mb-3">
-          <button class="ghost-btn" data-step="-10">-10</button>
-          <button class="ghost-btn" data-step="-1">-1</button>
-          <button class="ghost-btn" data-step="1">+1</button>
-          <button class="ghost-btn" data-step="10">+10</button>
-        </div>
-        <div class="flex flex-wrap justify-center gap-2 mb-4">
-          <button class="ghost-btn" data-tag="Peak">Tag peak</button>
-          <button class="ghost-btn" data-tag="Corner">Tag corner</button>
-        </div>
-        <div class="flex justify-end gap-2 pt-3 border-t border-white/[0.08]">
-          <button class="ghost-btn" id="btn-cal-cancel">Cancel</button>
-          <button class="primary-btn" id="btn-cal-lock">Lock strand length</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Save Scene Modal -->
-    <div class="modal-backdrop" id="modal-save">
-      <div class="w-full max-w-[420px] bg-[#13161d] text-[#f1f4f9] border border-white/[0.16] rounded-[18px] p-5 shadow-2xl">
-        <h3 class="text-[18px] font-semibold m-0 mb-2">Save current scene</h3>
-        <p class="text-[14px] text-[#9aa5b8] m-0 mb-3.5">
-          Snapshot the active mode, palette, speed, dimming, block size, and per-bulb overrides into your scenes grid.
-        </p>
-        <input type="text" id="input-scene-name" placeholder="e.g. Autumn Porch" class="w-full px-3 py-2.5 rounded-xl border border-white/[0.16] bg-[#0d1016] text-[#f1f4f9] text-[14px] mb-4 outline-none focus:border-[#f5a623]" />
-        <div class="flex justify-end gap-2 pt-3 border-t border-white/[0.08]">
-          <button class="ghost-btn" id="btn-save-cancel">Cancel</button>
-          <button class="primary-btn" id="btn-save-confirm">Save scene</button>
         </div>
       </div>
     </div>
@@ -545,606 +383,228 @@
       "Stacking", "Strobe", "Thunderstorm", "Twinkle", "Wave", "Wave Chase", "Vibe"
     ];
 
-    const EFFECT_DESCRIPTIONS = {
-      "Alternating": "Alternating: Static 1-puck-per-color pattern across the entire strand with zero motion.",
-      "Color Blocks": "Color Blocks: Static repeating blocks of N pucks per palette color with zero motion.",
-      "Solid": "Solid: Holds your palette steady across the strand with no motion.",
-      "Blocking": "Blocking: Groups pucks into distinct multi-bulb color blocks that step down the roofline.",
-      "Chain": "Chain: Linked short bursts of each palette color march continuously end-to-end with dark gaps.",
-      "Chase": "Chase: Bright moving runner pucks chase down the strand against a dimmer background.",
-      "Collide": "Collide: Two color pulses launch from opposite ends, meet at the center peak, and bounce back.",
-      "Drift": "Drift: Soft, slow-gliding color bands drift smoothly along the roofline without sharp edges.",
-      "Fade Melt": "Fade Melt: Adjacent palette colors smoothly melt and cross-blend into one another along the strand.",
-      "Fade Shift": "Fade Shift: The entire strand gently fades down and shifts to the next palette color in sequence.",
-      "Flame": "Flame: Organic warm flickering across individual pucks mimicking candlelight or hearth embers.",
-      "Lightning": "Lightning: Dark sky punctuated by sudden crisp white-blue jagged bursts on random roof sections.",
-      "Morph": "Morph: Smooth continuous color-wheel morphing where every puck shifts hue in unison or slight offset.",
-      "Pulse": "Pulse: The whole strand breathes smoothly up and down in brightness together.",
-      "Shimmer": "Shimmer: Gentle sparkling brightness ripples across your palette like sunlight on frost or water.",
-      "Shuffle": "Shuffle: Periodically randomizes which palette color sits on each puck with crisp transitions.",
-      "Stacking": "Stacking: Individual pucks race down the strand and stack up from the far end until full, then reset.",
-      "Strobe": "Strobe: Rapid high-contrast on/off flashes cycling through your palette colors.",
-      "Thunderstorm": "Thunderstorm: Moody rolling storm-blue glow interrupted by bright multi-puck lightning strikes.",
-      "Twinkle": "Twinkle: Individual pucks softly brighten and dim independently like stars along the eaves.",
-      "Wave": "Wave: A smooth sinusoidal brightness and color wave rolls gently across the roofline.",
-      "Wave Chase": "Wave Chase: Overlapping bright wave crests actively chase each other across the strand.",
-      "Vibe": "Vibe: Enbrighten signature ambient blend cycling rich multi-color accents with smooth organic swells."
+    const EFFECT_ICONS = {
+      Solid: '<circle cx="12" cy="12" r="6" fill="currentColor"/>',
+      Blocking: '<rect x="3" y="8" width="5" height="8" rx="1" fill="currentColor"/><rect x="10" y="8" width="5" height="8" rx="1" fill="currentColor" opacity="0.65"/><rect x="17" y="8" width="4" height="8" rx="1" fill="currentColor" opacity="0.35"/>',
+      Chain: '<path d="M9 12h6M7 15H6a3 3 0 0 1 0-6h1m10 0h1a3 3 0 0 1 0 6h-1" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
+      Chase: '<path d="M4 12h12m-4-4 4 4-4 4m5-8 4 4-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      Collide: '<path d="M3 12h6m-3-3 3 3-3 3m15-3h-6m3-3-3 3 3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      Drift: '<path d="M3 9c3-2 6 2 9 0s6 2 9 0M3 15c3-2 6 2 9 0s6 2 9 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+      "Fade Melt": '<path d="M12 3s6 6.2 6 10.5a6 6 0 1 1-12 0C6 9.2 12 3 12 3z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+      "Fade Shift": '<rect x="4" y="6" width="10" height="8" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><rect x="10" y="10" width="10" height="8" rx="2" fill="currentColor" opacity="0.35" stroke="currentColor" stroke-width="1.8"/>',
+      Flame: '<path d="M12 3c2 3 5 5.2 5 9a5 5 0 0 1-10 0c0-2.5 1.5-4.3 2.5-5.5.2 1.8 1.4 2.5 1.4 2.5S11 6 12 3z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/>',
+      Lightning: '<path d="M13 2 5 13h6l-1 9 9-12h-6l0-8z" fill="currentColor"/>',
+      Thunderstorm: '<path d="M6 14h11a3.5 3.5 0 0 0 .5-6.95A5 5 0 0 0 7.7 6.5 3.5 3.5 0 0 0 6 14z" stroke="currentColor" stroke-width="1.7" fill="none"/><path d="M12 14l-2 4h3l-1 4 4-5h-3l1-3" fill="currentColor"/>',
+      Morph: '<path d="M7 12c0-2.5 2-4 4-4s3 2 5 4 3 4 1 4-3-2-5-4-3-4-5-4z" stroke="currentColor" stroke-width="1.8" fill="none"/>',
+      Pulse: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      Shimmer: '<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3zm6 11 .9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9L18 14z" fill="currentColor"/>',
+      Shuffle: '<path d="M16 4h4v4m-4 12h4v-4M4 7h4l8 10h4M4 17h4l2-2.5M14 9.5 16 7h4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+      Stacking: '<rect x="5" y="16" width="14" height="3" rx="1" fill="currentColor"/><rect x="5" y="11" width="14" height="3" rx="1" fill="currentColor" opacity="0.75"/><rect x="5" y="6" width="14" height="3" rx="1" fill="currentColor" opacity="0.45"/>',
+      Strobe: '<circle cx="12" cy="12" r="3.5" fill="currentColor"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      Twinkle: '<path d="M12 4l1.2 4.8L18 10l-4.8 1.2L12 16l-1.2-4.8L6 10l4.8-1.2L12 4z" fill="currentColor"/><circle cx="18.5" cy="17.5" r="1.5" fill="currentColor"/><circle cx="5.5" cy="17.5" r="1.2" fill="currentColor"/>',
+      Wave: '<path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
+      "Wave Chase": '<path d="M2 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+      Vibe: '<path d="M4 12v0m4-4v8m4-11v14m4-11v8m4-4v0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
     };
+
+    const EFFECT_DESC = {
+      Alternating: "Static 1-puck-per-color pattern with zero motion.",
+      "Color Blocks": "Static repeating chunks of N pucks per color with zero motion.",
+      Solid: "Holds your palette steady across the strand.",
+      Blocking: "Groups pucks into multi-bulb color blocks that step down the roofline.",
+      Chain: "Linked short bursts of each palette color march end-to-end with dark gaps.",
+      Chase: "Bright moving runner pucks chase down the strand over a dim backdrop.",
+      Collide: "Two pulses launch from opposite ends, meet at the center peak, and bounce back.",
+      Drift: "Soft, slow-gliding color bands drift smoothly along the roofline.",
+      "Fade Melt": "Adjacent palette colors smoothly melt and cross-blend along the strand.",
+      "Fade Shift": "The strand gently fades down and transitions to the next palette color.",
+      Flame: "Organic warm flickering mimicking candlelight or hearth embers.",
+      Lightning: "Dark roofline punctuated by sudden crisp white-blue bursts.",
+      Morph: "Smooth continuous color blending across all pucks.",
+      Pulse: "The entire strand breathes smoothly up and down in brightness.",
+      Shimmer: "Sparkling brightness ripples across your palette.",
+      Shuffle: "Periodically randomizes which palette color sits on each puck.",
+      Stacking: "Pucks race down the strand and pile up from the far end until full.",
+      Strobe: "Rapid high-contrast flashes cycling through your palette.",
+      Thunderstorm: "Moody storm-blue glow interrupted by bright lightning strikes.",
+      Twinkle: "Individual pucks softly brighten and dim independently like stars.",
+      Wave: "A smooth sinusoidal brightness and color wave rolls across the roofline.",
+      "Wave Chase": "Overlapping bright wave crests chase each other down the strand.",
+      Vibe: "Signature ambient multi-color blend with smooth organic brightness swells.",
+    };
+
+    const SCENES = [
+      { name: "Safeguard 2700K", category: "Architectural", effect: "Solid", colors: ["#FFB463"], speed: 0, brightness: 75, blockSize: 1, kelvin: 2700 },
+      { name: "Security Peaks", category: "Architectural", effect: "Solid", colors: ["#FFCB8E"], speed: 0, brightness: 100, blockSize: 1, kelvin: 3000, zone: "peaks" },
+      { name: "Candlelight 2200K", category: "Architectural", effect: "Solid", colors: ["#FF9329"], speed: 0, brightness: 70, blockSize: 1, kelvin: 2200 },
+      { name: "Daylight 5000K", category: "Architectural", effect: "Solid", colors: ["#FFF3E6"], speed: 0, brightness: 90, blockSize: 1, kelvin: 5000 },
+      { name: "Classic Christmas", category: "Christmas", effect: "Alternating", colors: ["#DC2626", "#16A34A", "#FFF8E7"], speed: 0, brightness: 90, blockSize: 1 },
+      { name: "Candy Cane", category: "Christmas", effect: "Alternating", colors: ["#FF1E1E", "#FFFFFF"], speed: 0, brightness: 85, blockSize: 2 },
+      { name: "Santa's Helper", category: "Christmas", effect: "Chase", colors: ["#DC2626", "#16A34A", "#FACC15", "#FFFFFF"], speed: 45, brightness: 90, blockSize: 1 },
+      { name: "Winter Wonderland", category: "Christmas", effect: "Twinkle", colors: ["#38BDF8", "#BAE6FD", "#FFFFFF"], speed: 35, brightness: 85, blockSize: 1 },
+      { name: "Blue Icicle", category: "Christmas", effect: "Shimmer", colors: ["#0077FF", "#66D9FF", "#E6F7FF"], speed: 35, brightness: 80, blockSize: 1 },
+      { name: "Evergreen & Gold", category: "Christmas", effect: "Color Blocks", colors: ["#15803D", "#F59E0B"], speed: 0, brightness: 85, blockSize: 2 },
+      { name: "Halloween Spooky", category: "Holidays", effect: "Pulse", colors: ["#F97316", "#7E22CE", "#22C55E"], speed: 40, brightness: 90, blockSize: 1 },
+      { name: "Haunted Storm", category: "Holidays", effect: "Thunderstorm", colors: ["#4C1D95", "#F97316", "#FFFFFF"], speed: 60, brightness: 95, blockSize: 1 },
+      { name: "Fourth of July", category: "Holidays", effect: "Wave Chase", colors: ["#DC2626", "#FFFFFF", "#2563EB"], speed: 55, brightness: 95, blockSize: 2 },
+      { name: "Valentine's Glow", category: "Holidays", effect: "Fade Melt", colors: ["#E11D48", "#FB7185", "#FBCFE8"], speed: 30, brightness: 85, blockSize: 1 },
+      { name: "St. Patrick's Day", category: "Holidays", effect: "Shimmer", colors: ["#15803D", "#4ADE80", "#FACC15"], speed: 40, brightness: 90, blockSize: 1 },
+      { name: "Mardi Gras", category: "Holidays", effect: "Wave Chase", colors: ["#6D28D9", "#FACC15", "#16A34A"], speed: 50, brightness: 90, blockSize: 2 },
+      { name: "Hanukkah", category: "Holidays", effect: "Wave", colors: ["#1D4ED8", "#60A5FA", "#FFFFFF"], speed: 30, brightness: 85, blockSize: 1 },
+      { name: "Northern Lights", category: "Seasons", effect: "Morph", colors: ["#10B981", "#06B6D4", "#6366F1", "#A855F7"], speed: 35, brightness: 85, blockSize: 1 },
+      { name: "Summer Sunset", category: "Seasons", effect: "Drift", colors: ["#F97316", "#EC4899", "#7C3AED", "#FACC15"], speed: 30, brightness: 85, blockSize: 1 },
+      { name: "Campfire", category: "Seasons", effect: "Flame", colors: ["#DC2626", "#F97316", "#FACC15"], speed: 45, brightness: 85, blockSize: 1 },
+      { name: "Pride", category: "Celebration", effect: "Morph", colors: ["#E40303", "#FF8C00", "#FFED00", "#008026", "#24408E", "#732982"], speed: 40, brightness: 90, blockSize: 1 },
+      { name: "Seahawks", category: "Celebration", effect: "Color Blocks", colors: ["#002244", "#69BE28", "#A5ACAF"], speed: 0, brightness: 90, blockSize: 3 },
+      { name: "Neon Vibe", category: "Celebration", effect: "Vibe", colors: ["#EC4899", "#06B6D4", "#8B5CF6"], speed: 50, brightness: 90, blockSize: 1 },
+    ];
 
     const KELVINS = [2200, 2700, 3000, 4000, 5000, 6000];
     const KELVIN_HEX = { 2200: "#FF9329", 2700: "#FFB463", 3000: "#FFCB8E", 4000: "#FFE3C2", 5000: "#FFF3E6", 6000: "#E8F1FF" };
+    const CATEGORIES = ["All", "Architectural", "Christmas", "Holidays", "Seasons", "Celebration"];
+    const ZONES = { peaks: [13,14,15,16,17,18,19,20,21,22,23,24], corners: [1,2,12,18,19,25,35,36] };
 
     const state = {
-      power: true,
-      brightness: 90,
-      speed: 0,
-      blockSize: 3,
-      strandLength: 36,
-      effect: "Color Blocks",
-      activeScene: "Seahawks",
-      kelvin: null,
-      colors: ["#002244", "#69BE28", "#A5ACAF"],
-      zoneFilter: "all",
-      clickMode: "toggle",
-      paintColor: "#69BE28",
-      overrides: {},
-      phase: 0,
-      calActive: false,
-      calCursor: 36,
-      calLandmarks: [],
-      scenes: [
-        { name: "Seahawks", effect: "Color Blocks", colors: ["#002244", "#69BE28", "#A5ACAF"], speed: 0, brightness: 90, blockSize: 3 },
-        { name: "Candy Cane", effect: "Alternating", colors: ["#FF2222", "#FFFFFF"], speed: 0, brightness: 85, blockSize: 1 },
-        { name: "Blue Icicle", effect: "Shimmer", colors: ["#0077FF", "#66D9FF", "#E6F7FF"], speed: 45, brightness: 85, blockSize: 1 },
-        { name: "Safeguard 2700K", effect: "Solid", colors: ["#FFB463"], speed: 0, brightness: 70, blockSize: 1, kelvin: 2700 },
-        { name: "Security Peaks", effect: "Solid", colors: ["#FFCB8E"], speed: 0, brightness: 100, blockSize: 1, kelvin: 3000, zoneFilter: "peaks" },
-        { name: "Mardi Gras", effect: "Wave Chase", colors: ["#7C3AED", "#FACC15", "#16A34A"], speed: 55, brightness: 90, blockSize: 2 },
-        { name: "Pride", effect: "Morph", colors: ["#E40303", "#FF8C00", "#FFED00", "#008026", "#24408E", "#732982"], speed: 45, brightness: 90, blockSize: 1 }
-      ]
+      power: true, brightness: 90, speed: 0, blockSize: 1, strandLength: 36,
+      effect: "Alternating", activeScene: "Classic Christmas", category: "All",
+      kelvin: null, colors: ["#DC2626", "#16A34A", "#FFF8E7"],
+      zoneFilter: "all", clickMode: "toggle", paintColor: "#69BE28", overrides: {}, phase: 0,
     };
 
-    const ZONES = {
-      peaks: [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
-      corners: [1, 2, 12, 18, 19, 25, 35, 36]
-    };
+    function hexToRgb(h) { const c = h.replace("#", ""); return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)]; }
+    function rgbToHex(r,g,b) { const cl = v => Math.max(0,Math.min(255,Math.round(v))); return "#" + [cl(r),cl(g),cl(b)].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+    function lerpHex(a,b,t) { const x = hexToRgb(a), y = hexToRgb(b); return rgbToHex(x[0]+(y[0]-x[0])*t, x[1]+(y[1]-x[1])*t, x[2]+(y[2]-x[2])*t); }
+    function sample(cols, u) { if (cols.length <= 1) return cols[0]; const pos = (((u%1)+1)%1)*cols.length; const i0 = Math.floor(pos)%cols.length; return lerpHex(cols[i0], cols[(i0+1)%cols.length], pos - Math.floor(pos)); }
+    function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
-    function hexToRgb(hex) {
-      const c = hex.replace("#", "");
-      return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)];
-    }
-
-    function rgbToHex(r, g, b) {
-      const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
-      return "#" + [clamp(r), clamp(g), clamp(b)].map((v) => v.toString(16).padStart(2, "0")).join("");
-    }
-
-    function lerpHex(hexA, hexB, t) {
-      const a = hexToRgb(hexA);
-      const b = hexToRgb(hexB);
-      return rgbToHex(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
-    }
-
-    function samplePalette(cols, u) {
-      if (cols.length === 1) return cols[0];
-      const pos = (((u % 1) + 1) % 1) * cols.length;
-      const i0 = Math.floor(pos) % cols.length;
-      const i1 = (i0 + 1) % cols.length;
-      return lerpHex(cols[i0], cols[i1], pos - Math.floor(pos));
-    }
-
-    function pseudoHash(n) {
-      const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-      return x - Math.floor(x);
-    }
-
-    function puckCoords(count) {
-      const pts = [];
-      for (let i = 0; i < count; i++) {
-        const t = i / Math.max(1, count - 1);
-        const x = 28 + t * 584;
-        let y = 84;
-        if (t >= 0.33 && t <= 0.67) {
-          const local = (t - 0.33) / 0.34;
-          const peak = 1 - Math.abs(local - 0.5) * 2;
-          y = 84 - peak * 56;
-        }
-        pts.push({ idx: i + 1, x, y });
-      }
-      return pts;
-    }
-
-    function evaluateEffect(idx, total, cols, effect, phase, baseBright) {
-      const i = idx - 1;
-      const n = Math.max(1, total);
-      const cLen = cols.length;
-      const norm = i / n;
-      const b = Math.max(0.18, baseBright / 100);
-
-      switch (effect) {
-        case "Alternating":
-          return { color: cols[i % cLen], opacity: b };
-        case "Color Blocks":
-          return { color: cols[Math.floor(i / Math.max(1, state.blockSize)) % cLen], opacity: b };
-        case "Solid":
-          return { color: cols[i % cLen], opacity: b };
-        case "Blocking": {
-          const shift = Math.floor(phase * 1.2);
-          return { color: cols[Math.floor((i + shift) / Math.max(2, state.blockSize)) % cLen], opacity: b };
-        }
-        case "Chain": {
-          const pos = (i - Math.floor(phase * 3)) % 6;
-          const m = ((pos % 6) + 6) % 6;
-          if (m >= 4) return { color: "#1a202c", opacity: 0.2 };
-          const seg = Math.floor((i - Math.floor(phase * 3)) / 6);
-          return { color: cols[((seg % cLen) + cLen) % cLen], opacity: b };
-        }
-        case "Chase": {
-          const head = Math.floor(phase * 4) % n;
-          const dist = ((head - i) % n + n) % n;
-          if (dist < 4) {
-            const fade = 1 - dist * 0.22;
-            return { color: cols[Math.floor(phase * 0.5) % cLen], opacity: b * fade };
-          }
-          return { color: cols[(i + 1) % cLen], opacity: b * 0.18 };
-        }
-        case "Collide": {
-          const half = Math.floor(n / 2);
-          const step = Math.floor(phase * 3.5) % (half * 2);
-          const distFromEdge = step < half ? step : (half * 2 - 1 - step);
-          const leftHead = distFromEdge;
-          const rightHead = n - 1 - distFromEdge;
-          if (Math.abs(i - leftHead) <= 1) return { color: cols[0], opacity: b };
-          if (Math.abs(i - rightHead) <= 1) return { color: cols[1 % cLen], opacity: b };
-          return { color: "#1a202c", opacity: 0.16 };
-        }
-        case "Drift": {
-          const col = samplePalette(cols, norm * 1.5 - phase * 0.08);
-          return { color: col, opacity: b };
-        }
-        case "Fade Melt": {
-          const col = samplePalette(cols, norm * 2.2 - phase * 0.18);
-          return { color: col, opacity: b * (0.78 + 0.22 * Math.sin(phase * 1.5 + norm * 6)) };
-        }
-        case "Fade Shift": {
-          const cycle = phase * 0.45;
-          const cIdx = Math.floor(cycle) % cLen;
-          const breath = 0.15 + 0.85 * Math.sin((cycle % 1) * Math.PI);
-          return { color: cols[cIdx], opacity: b * breath };
-        }
-        case "Flame": {
-          const flicker = 0.45 + 0.55 * pseudoHash(i * 13 + Math.floor(phase * 6));
-          const flameCol = lerpHex("#FF4500", "#FFB833", pseudoHash(i * 7 + Math.floor(phase * 5)));
-          return { color: flameCol, opacity: b * flicker };
-        }
-        case "Lightning": {
-          const flashSeed = Math.floor(phase * 4);
-          const strike = pseudoHash(flashSeed * 19) > 0.72;
-          const center = Math.floor(pseudoHash(flashSeed * 31) * n);
-          if (strike && Math.abs(i - center) <= 4) {
-            return { color: "#EAF4FF", opacity: 1.0 };
-          }
-          return { color: "#111827", opacity: 0.18 };
-        }
-        case "Thunderstorm": {
-          const flashSeed = Math.floor(phase * 3.5);
-          const strike = pseudoHash(flashSeed * 23) > 0.76;
-          const center = Math.floor(pseudoHash(flashSeed * 41) * n);
-          if (strike && Math.abs(i - center) <= 5) {
-            return { color: "#FFFFFF", opacity: 1.0 };
-          }
-          const roll = 0.25 + 0.25 * Math.sin(phase * 0.9 + norm * 5);
-          return { color: "#1D4ED8", opacity: b * roll };
-        }
-        case "Morph": {
-          const col = samplePalette(cols, phase * 0.12 + norm * 0.35);
-          return { color: col, opacity: b };
-        }
-        case "Pulse": {
-          const breath = 0.18 + 0.82 * ((Math.sin(phase * 1.8) + 1) / 2);
-          return { color: cols[i % cLen], opacity: b * breath };
-        }
-        case "Shimmer": {
-          const sparkle = 0.45 + 0.55 * ((Math.sin(phase * 4.5 + i * 2.3) + 1) / 2);
-          return { color: cols[i % cLen], opacity: b * sparkle };
-        }
-        case "Shuffle": {
-          const bucket = Math.floor(phase * 1.4);
-          const pick = Math.floor(pseudoHash(bucket * 97 + i * 17) * cLen);
-          return { color: cols[pick], opacity: b };
-        }
-        case "Stacking": {
-          const totalSteps = n + 6;
-          const filled = Math.floor(phase * 1.2) % totalSteps;
-          const stackBoundary = n - Math.min(n, filled);
-          const runner = Math.floor(phase * 7) % Math.max(1, stackBoundary);
-          if (i >= stackBoundary) {
-            return { color: cols[(n - 1 - i) % cLen], opacity: b };
-          }
-          if (i === runner) {
-            return { color: cols[filled % cLen], opacity: b };
-          }
-          return { color: "#1a202c", opacity: 0.16 };
-        }
-        case "Strobe": {
-          const on = Math.floor(phase * 6) % 2 === 0;
-          const cIdx = Math.floor(phase * 3) % cLen;
-          return on ? { color: cols[cIdx], opacity: b } : { color: "#1a202c", opacity: 0.12 };
-        }
-        case "Twinkle": {
-          const tw = Math.pow((Math.sin(phase * 2.8 + pseudoHash(i * 11) * 20) + 1) / 2, 3);
-          return { color: cols[i % cLen], opacity: b * (0.2 + 0.8 * tw) };
-        }
-        case "Wave": {
-          const w = 0.25 + 0.75 * ((Math.sin(norm * Math.PI * 4 - phase * 2.0) + 1) / 2);
-          return { color: samplePalette(cols, norm - phase * 0.1), opacity: b * w };
-        }
-        case "Wave Chase": {
-          const w = Math.pow((Math.sin(norm * Math.PI * 6 - phase * 3.4) + 1) / 2, 2);
-          const col = cols[Math.floor((i + Math.floor(phase * 2)) / 2) % cLen];
-          return { color: col, opacity: b * (0.18 + 0.82 * w) };
-        }
-        case "Vibe": {
-          const col = samplePalette(cols, norm * 1.2 + Math.sin(phase * 0.35) * 0.5);
-          const swell = 0.55 + 0.45 * ((Math.sin(phase * 1.6 + norm * 7) + 1) / 2);
-          return { color: col, opacity: b * swell };
-        }
-        default:
-          return { color: cols[i % cLen], opacity: b };
-      }
-    }
-
-    function getPuckState(idx) {
-      if (state.calActive) {
-        if (idx < state.calCursor) return { color: "#FFB463", opacity: 0.32, glow: false };
-        if (idx === state.calCursor) return { color: "#00FF00", opacity: 1, glow: true };
-        return { color: "#1d2330", opacity: 0.25, glow: false };
-      }
-      if (!state.power) return { color: "#1d2330", opacity: 0.28, glow: false };
+    function puckColor(idx) {
+      if (!state.power) return { color: "#1d2330", opacity: 0.25, glow: false };
       if (state.zoneFilter === "peaks" && !ZONES.peaks.includes(idx)) return { color: "#1d2330", opacity: 0.18, glow: false };
       if (state.zoneFilter === "corners" && !ZONES.corners.includes(idx)) return { color: "#1d2330", opacity: 0.18, glow: false };
-      if (state.overrides[idx]) {
-        return state.overrides[idx] === "off"
-          ? { color: "#1d2330", opacity: 0.18, glow: false }
-          : { color: state.overrides[idx], opacity: state.brightness / 100, glow: true };
-      }
-      const cols = state.colors.length ? state.colors : ["#FFFFFF"];
-      const res = evaluateEffect(idx, state.strandLength, cols, state.effect, state.phase, state.brightness);
-      return { ...res, glow: res.opacity > 0.25 && res.color !== "#1a202c" && res.color !== "#111827" };
+      if (state.overrides[idx]) return state.overrides[idx] === "off" ? { color: "#1d2330", opacity: 0.18, glow: false } : { color: state.overrides[idx], opacity: 1, glow: true };
+      const i = idx - 1, n = state.strandLength, cols = state.colors, cLen = cols.length, norm = i / n, b = Math.max(0.2, state.brightness / 100), p = state.phase;
+      let res = { color: cols[i % cLen], opacity: b };
+      if (state.effect === "Color Blocks") res = { color: cols[Math.floor(i / state.blockSize) % cLen], opacity: b };
+      else if (state.effect === "Blocking") res = { color: cols[Math.floor((i + Math.floor(p * 1.2)) / Math.max(2, state.blockSize)) % cLen], opacity: b };
+      else if (state.effect === "Chase") { const d = ((Math.floor(p * 4) % n) - i + n) % n; res = d < 4 ? { color: cols[Math.floor(p * 0.5) % cLen], opacity: b * (1 - d * 0.22) } : { color: cols[(i+1)%cLen], opacity: b * 0.18 }; }
+      else if (state.effect === "Wave") res = { color: sample(cols, norm - p * 0.1), opacity: b * (0.25 + 0.75 * ((Math.sin(norm * Math.PI * 4 - p * 2) + 1) / 2)) };
+      else if (state.effect === "Wave Chase") res = { color: cols[Math.floor((i + Math.floor(p * 2)) / 2) % cLen], opacity: b * (0.18 + 0.82 * Math.pow((Math.sin(norm * Math.PI * 6 - p * 3.4) + 1) / 2, 2)) };
+      else if (state.effect === "Shimmer") res = { color: cols[i % cLen], opacity: b * (0.45 + 0.55 * ((Math.sin(p * 4.5 + i * 2.3) + 1) / 2)) };
+      else if (state.effect === "Twinkle") res = { color: cols[i % cLen], opacity: b * (0.2 + 0.8 * Math.pow((Math.sin(p * 2.8 + hash(i * 11) * 20) + 1) / 2, 3)) };
+      else if (state.effect === "Morph") res = { color: sample(cols, p * 0.12 + norm * 0.35), opacity: b };
+      else if (state.effect === "Pulse") res = { color: cols[i % cLen], opacity: b * (0.18 + 0.82 * ((Math.sin(p * 1.8) + 1) / 2)) };
+      else if (state.effect === "Flame") res = { color: lerpHex("#FF4500", "#FFB833", hash(i * 7 + Math.floor(p * 5))), opacity: b * (0.45 + 0.55 * hash(i * 13 + Math.floor(p * 6))) };
+      else if (state.effect === "Thunderstorm") { const s = Math.floor(p * 3.5); const c = Math.floor(hash(s * 41) * n); res = (hash(s * 23) > 0.76 && Math.abs(i - c) <= 5) ? { color: "#FFFFFF", opacity: 1 } : { color: "#1D4ED8", opacity: b * (0.25 + 0.25 * Math.sin(p * 0.9 + norm * 5)) }; }
+      else if (state.effect === "Lightning") { const s = Math.floor(p * 4); const c = Math.floor(hash(s * 31) * n); res = (hash(s * 19) > 0.72 && Math.abs(i - c) <= 4) ? { color: "#EAF4FF", opacity: 1 } : { color: "#111827", opacity: 0.18 }; }
+      else if (state.effect === "Drift" || state.effect === "Fade Melt" || state.effect === "Vibe") res = { color: sample(cols, norm * 1.5 - p * 0.12), opacity: b * (0.65 + 0.35 * ((Math.sin(p * 1.5 + norm * 6) + 1) / 2)) };
+      return { ...res, glow: res.opacity > 0.25 && res.color !== "#1d2330" && res.color !== "#111827" };
     }
 
     function renderRoofline() {
       const svg = document.getElementById("roofline-svg");
-      const pts = puckCoords(state.strandLength);
-      const pathD = "M 16 82 L 216 82 L 320 24 L 424 82 L 624 82";
-      const houseD = "M 24 84 L 216 84 L 320 26 L 424 84 L 616 84 L 616 114 L 24 114 Z";
-
-      let halos = "";
-      let pucks = "";
-      for (const p of pts) {
-        const { color, opacity, glow } = getPuckState(p.idx);
-        if (glow) {
-          halos += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="9.5" fill="${color}" fill-opacity="${(opacity * 0.24).toFixed(2)}" />`;
-        }
-        pucks += `<circle class="puck-hit" data-idx="${p.idx}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="${color}" fill-opacity="${opacity.toFixed(2)}" stroke="rgba(255,255,255,0.28)" stroke-width="0.9"><title>Bulb #${p.idx}</title></circle>`;
+      let halos = "", pucks = "";
+      for (let i = 0; i < state.strandLength; i++) {
+        const t = i / (state.strandLength - 1), x = 28 + t * 584;
+        let y = 84;
+        if (t >= 0.33 && t <= 0.67) y = 84 - (1 - Math.abs((t - 0.33) / 0.34 - 0.5) * 2) * 56;
+        const v = puckColor(i + 1);
+        if (v.glow) halos += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="9" fill="${v.color}" fill-opacity="${(v.opacity * 0.24).toFixed(2)}" />`;
+        pucks += `<circle class="puck-hit" data-idx="${i + 1}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.8" fill="${v.color}" fill-opacity="${v.opacity.toFixed(2)}" stroke="rgba(255,255,255,0.28)" stroke-width="0.9"><title>Bulb #${i + 1}</title></circle>`;
       }
-
-      svg.innerHTML = `
-        <path d="${houseD}" fill="#0c1018" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
-        <path d="${pathD}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-        ${halos}
-        ${pucks}
-      `;
-
-      svg.querySelectorAll(".puck-hit").forEach((el) => {
-        el.addEventListener("click", () => {
-          if (state.calActive) return;
-          const idx = Number(el.dataset.idx);
-          if (state.clickMode === "paint") {
-            state.overrides[idx] = state.paintColor;
-          } else {
-            state.overrides[idx] = state.overrides[idx] === "off" ? state.paintColor : "off";
-          }
-          renderRoofline();
-        });
-      });
-    }
-
-    function renderScenes() {
-      const grid = document.getElementById("scenes-grid");
-      grid.innerHTML = state.scenes.map((sc) => {
-        const pucks = sc.colors.slice(0, 6).map((c) =>
-          `<span class="scene-puck" style="background:${c};box-shadow:0 0 8px ${c}88;"></span>`
-        ).join("");
-        const active = state.activeScene === sc.name ? "active" : "";
-        const detail = sc.kelvin ? `${sc.kelvin}K` : `${sc.effect} · ${sc.speed}%`;
-        return `
-          <button class="scene-tile ${active}" data-scene="${sc.name}">
-            <span class="flex items-center gap-1.5 flex-wrap">${pucks}</span>
-            <span class="text-[14px] font-semibold text-[#f1f4f9] leading-tight">${sc.name}</span>
-            <span class="text-[13px] text-[#9aa5b8] leading-tight">${detail}</span>
-          </button>
-        `;
-      }).join("");
-
-      grid.querySelectorAll(".scene-tile").forEach((el) => {
-        el.addEventListener("click", () => {
-          const sc = state.scenes.find((s) => s.name === el.dataset.scene);
-          if (!sc) return;
-          state.activeScene = sc.name;
-          state.effect = sc.effect;
-          state.colors = [...sc.colors];
-          state.speed = sc.speed;
-          state.brightness = sc.brightness;
-          state.blockSize = sc.blockSize || 1;
-          state.kelvin = sc.kelvin || null;
-          state.zoneFilter = sc.zoneFilter || "all";
-          state.overrides = {};
-          state.power = true;
-          syncUI();
-        });
-      });
-    }
-
-    function renderEffects() {
-      const grid = document.getElementById("effects-grid");
-      grid.innerHTML = EFFECTS.map((fx) =>
-        `<button class="effect-option ${state.effect === fx ? "active" : ""}" data-fx="${fx}">${fx}</button>`
-      ).join("");
-      grid.querySelectorAll(".effect-option").forEach((el) => {
-        el.addEventListener("click", () => {
-          state.effect = el.dataset.fx;
-          state.activeScene = null;
-          state.kelvin = null;
-          if (state.effect !== "Solid" && state.speed === 0) {
-            state.speed = 45;
-          }
-          syncUI();
-        });
-      });
-    }
-
-    function renderKelvinAndPalette() {
-      const kBar = document.getElementById("kelvin-bar");
-      kBar.innerHTML = KELVINS.map((k) =>
-        `<button class="kelvin-stop ${state.kelvin === k ? "active" : ""}" data-k="${k}">${k}K</button>`
-      ).join("");
-      kBar.querySelectorAll(".kelvin-stop").forEach((el) => {
-        el.addEventListener("click", () => {
-          const k = Number(el.dataset.k);
-          state.kelvin = k;
-          state.effect = "Solid";
-          state.colors = [KELVIN_HEX[k]];
-          state.speed = 0;
-          state.activeScene = null;
-          syncUI();
-        });
-      });
-
-      const pRow = document.getElementById("palette-row");
-      pRow.innerHTML = state.colors.map((hex, idx) => `
-        <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-[#0d1016] border border-white/[0.08]">
-          <input type="color" value="${hex}" data-stop="${idx}" class="w-6 h-6 border-0 bg-transparent cursor-pointer" />
-          <span class="text-[13px] text-[#9aa5b8]">${hex}</span>
-          ${idx > 0 ? `<button class="text-[13px] text-[#768299] hover:text-[#f1f4f9] px-1 cursor-pointer bg-transparent border-0" data-move="${idx}:-1" title="Move left">◀</button>` : ""}
-          ${idx < state.colors.length - 1 ? `<button class="text-[13px] text-[#768299] hover:text-[#f1f4f9] px-1 cursor-pointer bg-transparent border-0" data-move="${idx}:1" title="Move right">▶</button>` : ""}
-          ${state.colors.length > 1 ? `<button class="text-[13px] text-[#768299] hover:text-[#f87171] px-1 cursor-pointer bg-transparent border-0" data-del="${idx}" title="Remove">✕</button>` : ""}
-        </div>
-      `).join("");
-
-      pRow.querySelectorAll('input[type="color"]').forEach((el) => {
-        el.addEventListener("input", (e) => {
-          state.colors[Number(el.dataset.stop)] = e.target.value.toUpperCase();
-          state.kelvin = null;
-          state.activeScene = null;
-          renderRoofline();
-          el.nextElementSibling.textContent = e.target.value.toUpperCase();
-        });
-      });
-      pRow.querySelectorAll("[data-move]").forEach((el) => {
-        el.addEventListener("click", () => {
-          const [i, d] = el.dataset.move.split(":").map(Number);
-          [state.colors[i], state.colors[i + d]] = [state.colors[i + d], state.colors[i]];
-          syncUI();
-        });
-      });
-      pRow.querySelectorAll("[data-del]").forEach((el) => {
-        el.addEventListener("click", () => {
-          state.colors.splice(Number(el.dataset.del), 1);
-          syncUI();
-        });
-      });
+      svg.innerHTML = `<path d="M 24 84 L 216 84 L 320 26 L 424 84 L 616 84 L 616 114 L 24 114 Z" fill="#0c1018" stroke="rgba(255,255,255,0.06)" stroke-width="1"/><path d="M 16 82 L 216 82 L 320 24 L 424 82 L 624 82" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${halos}${pucks}`;
+      svg.querySelectorAll(".puck-hit").forEach(el => el.addEventListener("click", () => {
+        const idx = Number(el.dataset.idx);
+        state.overrides[idx] = state.clickMode === "paint" ? state.paintColor : (state.overrides[idx] === "off" ? state.paintColor : "off");
+        renderRoofline();
+      }));
     }
 
     function syncUI() {
-      const pwr = document.getElementById("btn-power");
-      pwr.classList.toggle("on", state.power);
-      document.getElementById("status-dot").style.background = state.power ? "#34d399" : "#768299";
-      document.getElementById("status-text").textContent = state.power
-        ? `Local LAN · ${state.activeScene || state.effect} · ${state.brightness}%`
-        : "Local LAN · Powered off";
-
+      document.getElementById("btn-power").classList.toggle("on", state.power);
+      document.getElementById("status-dot").style.background = state.power ? "#4caf50" : "#9ca3af";
+      document.getElementById("status-text").textContent = state.power ? `${state.activeScene || state.effect} · ${state.brightness}%` : "Off";
       document.getElementById("slider-dim").value = state.brightness;
       document.getElementById("val-dim").textContent = `${state.brightness}%`;
       document.getElementById("slider-speed").value = state.speed;
       document.getElementById("val-speed").textContent = `${state.speed}%`;
-      document.getElementById("sum-speed").textContent = `${state.brightness}% · ${state.speed === 0 ? "Frozen (0%)" : state.speed + "% speed"}`;
-
       document.getElementById("slider-block").value = state.blockSize;
-      document.getElementById("val-block").textContent = `${state.blockSize} ${state.blockSize === 1 ? "puck" : "pucks"}`;
-      document.getElementById("sum-effects").textContent =
-        state.effect === "Color Blocks" ? `Color Blocks (${state.blockSize} pucks)` : state.effect;
-      document.getElementById("effect-desc").textContent = EFFECT_DESCRIPTIONS[state.effect] || "";
+      document.getElementById("val-block").textContent = `${state.blockSize}`;
+      document.getElementById("effect-desc").textContent = EFFECT_DESC[state.effect] || "";
+      document.querySelectorAll("#seg-pattern button").forEach(b => b.classList.toggle("active", b.dataset.pat === state.effect));
 
-      document.querySelectorAll("#seg-pattern button").forEach((b) => {
-        b.classList.toggle("active", b.dataset.pat === state.effect);
-      });
+      document.getElementById("cat-strip").innerHTML = CATEGORIES.map(c =>
+        `<button class="cat-tab ${state.category === c ? "active" : ""}" data-cat="${c}">${c}</button>`
+      ).join("");
+      document.querySelectorAll("#cat-strip button").forEach(b => b.addEventListener("click", () => { state.category = b.dataset.cat; syncUI(); }));
 
-      document.getElementById("sum-colors").textContent = state.kelvin ? `${state.kelvin}K white` : `${state.colors.length} RGB stops`;
-      document.getElementById("sum-zones").textContent =
-        state.zoneFilter === "all" ? "All eaves" : state.zoneFilter === "peaks" ? "Peaks only" : "Corners only";
-      document.querySelectorAll("#seg-zone button").forEach((b) => {
-        b.classList.toggle("active", b.dataset.zone === state.zoneFilter);
-      });
-
-      renderRoofline();
-      renderScenes();
-      renderEffects();
-      renderKelvinAndPalette();
-    }
-
-    // Viewport toggle
-    const vpDesktop = document.getElementById("vp-desktop");
-    const vpMobile = document.getElementById("vp-mobile");
-    vpDesktop.addEventListener("click", () => {
-      document.getElementById("card-frame").classList.remove("mobile");
-      vpDesktop.className = "px-3 py-1.5 rounded-md text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer";
-      vpMobile.className = "px-3 py-1.5 rounded-md text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer";
-    });
-    vpMobile.addEventListener("click", () => {
-      document.getElementById("card-frame").classList.add("mobile");
-      vpMobile.className = "px-3 py-1.5 rounded-md text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer";
-      vpDesktop.className = "px-3 py-1.5 rounded-md text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer";
-    });
-
-    document.getElementById("btn-power").addEventListener("click", () => {
-      state.power = !state.power;
-      syncUI();
-    });
-
-    document.querySelectorAll(".acc-trigger").forEach((btn) => {
-      btn.addEventListener("click", () => btn.parentElement.classList.toggle("open"));
-    });
-
-    document.getElementById("slider-dim").addEventListener("input", (e) => {
-      state.brightness = Number(e.target.value);
-      syncUI();
-    });
-    document.getElementById("slider-speed").addEventListener("input", (e) => {
-      state.speed = Number(e.target.value);
-      syncUI();
-    });
-    document.getElementById("btn-freeze").addEventListener("click", () => {
-      state.speed = 0;
-      syncUI();
-    });
-
-    document.querySelectorAll("#seg-pattern button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.effect = btn.dataset.pat;
-        state.blockSize = btn.dataset.pat === "Alternating" ? 1 : Math.max(2, state.blockSize);
-        state.speed = 0;
-        state.activeScene = null;
+      const list = SCENES.filter(s => state.category === "All" || s.category === state.category);
+      document.getElementById("scenes-grid").innerHTML = list.map(sc => {
+        const pucks = sc.colors.slice(0, 6).map(c => `<span class="scene-puck" style="background:${c};box-shadow:0 0 6px ${c}88;"></span>`).join("");
+        return `<button class="scene-tile ${state.activeScene === sc.name ? "active" : ""}" data-scene="${sc.name}">
+          <span class="flex gap-1.5 flex-wrap">${pucks}</span>
+          <span class="text-[14px] font-semibold leading-tight">${sc.name}</span>
+          <span class="text-[13px] leading-tight" style="color:var(--secondary-text-color);">${sc.kelvin ? sc.kelvin + "K" : sc.effect + " · " + sc.speed + "%"}</span>
+        </button>`;
+      }).join("");
+      document.querySelectorAll(".scene-tile").forEach(el => el.addEventListener("click", () => {
+        const sc = SCENES.find(s => s.name === el.dataset.scene);
+        if (!sc) return;
+        state.activeScene = sc.name; state.effect = sc.effect; state.colors = [...sc.colors];
+        state.speed = sc.speed; state.brightness = sc.brightness; state.blockSize = sc.blockSize;
+        state.kelvin = sc.kelvin || null; state.zoneFilter = sc.zone || "all"; state.overrides = {}; state.power = true;
         syncUI();
-      });
-    });
+      }));
 
-    document.getElementById("slider-block").addEventListener("input", (e) => {
-      state.blockSize = Number(e.target.value);
-      state.effect = state.blockSize === 1 ? "Alternating" : "Color Blocks";
-      state.speed = 0;
-      state.activeScene = null;
-      syncUI();
-    });
-
-    document.getElementById("btn-add-stop").addEventListener("click", () => {
-      if (state.colors.length < 6) {
-        state.colors.push("#FFFFFF");
+      document.getElementById("effects-grid").innerHTML = EFFECTS.map(fx =>
+        `<button class="effect-option ${state.effect === fx ? "active" : ""}" data-fx="${fx}">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">${EFFECT_ICONS[fx]}</svg>
+          <span>${fx}</span>
+        </button>`
+      ).join("");
+      document.querySelectorAll("[data-fx]").forEach(el => el.addEventListener("click", () => {
+        state.effect = el.dataset.fx; state.activeScene = null; state.kelvin = null;
+        if (state.effect !== "Solid" && state.speed === 0) state.speed = 45;
         syncUI();
-      }
-    });
-    document.getElementById("btn-apply-palette").addEventListener("click", () => syncUI());
+      }));
 
-    document.querySelectorAll("#seg-zone button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.zoneFilter = btn.dataset.zone;
-        syncUI();
-      });
-    });
-    document.querySelectorAll("#seg-click button").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.clickMode = btn.dataset.click;
-        document.querySelectorAll("#seg-click button").forEach((b) => b.classList.toggle("active", b === btn));
-      });
-    });
-    document.getElementById("input-paint").addEventListener("input", (e) => {
-      state.paintColor = e.target.value.toUpperCase();
-    });
-    document.getElementById("btn-clear-pucks").addEventListener("click", () => {
-      state.overrides = {};
-      renderRoofline();
-    });
+      document.getElementById("kelvin-bar").innerHTML = KELVINS.map(k => `<button class="kelvin-stop ${state.kelvin === k ? "active" : ""}" data-k="${k}">${k}K</button>`).join("");
+      document.querySelectorAll("[data-k]").forEach(el => el.addEventListener("click", () => {
+        const k = Number(el.dataset.k); state.kelvin = k; state.effect = "Solid"; state.colors = [KELVIN_HEX[k]]; state.speed = 0; state.activeScene = null; syncUI();
+      }));
 
-    // Calibration modal
-    const modalCal = document.getElementById("modal-cal");
-    function updateCalReadout() {
-      document.getElementById("cal-cursor").textContent = `Bulb #${state.calCursor}`;
-      document.getElementById("cal-landmarks").textContent = `Landmarks tagged: ${state.calLandmarks.length}`;
+      document.getElementById("palette-row").innerHTML = state.colors.map((hex, i) =>
+        `<div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg" style="background:var(--secondary-background-color);border:1px solid var(--divider-color);">
+          <input type="color" value="${hex}" data-stop="${i}" class="w-6 h-6 border-0 bg-transparent cursor-pointer" />
+          <span class="text-[13px]" style="color:var(--secondary-text-color);">${hex}</span>
+        </div>`
+      ).join("");
+      document.querySelectorAll("[data-stop]").forEach(el => el.addEventListener("input", e => { state.colors[Number(el.dataset.stop)] = e.target.value.toUpperCase(); renderRoofline(); }));
+
       renderRoofline();
     }
-    document.getElementById("btn-open-cal").addEventListener("click", () => {
-      state.calActive = true;
-      state.calCursor = state.strandLength;
-      state.calLandmarks = [];
-      modalCal.classList.add("open");
-      updateCalReadout();
-    });
-    modalCal.querySelectorAll("[data-step]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.calCursor = Math.max(1, Math.min(150, state.calCursor + Number(btn.dataset.step)));
-        updateCalReadout();
-      });
-    });
-    modalCal.querySelectorAll("[data-tag]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.calLandmarks.push(`${btn.dataset.tag} #${state.calCursor}`);
-        updateCalReadout();
-      });
-    });
-    document.getElementById("btn-cal-cancel").addEventListener("click", () => {
-      state.calActive = false;
-      modalCal.classList.remove("open");
-      renderRoofline();
-    });
-    document.getElementById("btn-cal-lock").addEventListener("click", () => {
-      state.strandLength = Math.min(60, Math.max(6, state.calCursor));
-      state.calActive = false;
-      modalCal.classList.remove("open");
-      syncUI();
-    });
 
-    // Save scene modal
-    const modalSave = document.getElementById("modal-save");
-    document.getElementById("btn-open-save").addEventListener("click", () => {
-      document.getElementById("input-scene-name").value = "";
-      modalSave.classList.add("open");
-    });
-    document.getElementById("btn-save-cancel").addEventListener("click", () => modalSave.classList.remove("open"));
-    document.getElementById("btn-save-confirm").addEventListener("click", () => {
-      const name = document.getElementById("input-scene-name").value.trim();
-      if (name) {
-        state.scenes.push({
-          name,
-          effect: state.effect,
-          colors: [...state.colors],
-          speed: state.speed,
-          brightness: state.brightness,
-          blockSize: state.blockSize,
-          kelvin: state.kelvin
-        });
-        state.activeScene = name;
-        syncUI();
-      }
-      modalSave.classList.remove("open");
-    });
+    // Theme & Viewport toggles
+    const root = document.getElementById("theme-root");
+    const tL = document.getElementById("theme-light"), tD = document.getElementById("theme-dark");
+    tL.addEventListener("click", () => { root.className = "max-w-[700px] mx-auto ha-canvas-wrap ha-theme-light"; tL.className = "px-2.5 py-1 rounded text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"; tD.className = "px-2.5 py-1 rounded text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer"; });
+    tD.addEventListener("click", () => { root.className = "max-w-[700px] mx-auto ha-canvas-wrap ha-theme-dark"; tD.className = "px-2.5 py-1 rounded text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"; tL.className = "px-2.5 py-1 rounded text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer"; });
 
-    // Smooth animation loop scaled by speed (0 = frozen)
-    window.setInterval(() => {
-      if (state.power && state.speed > 0 && !state.calActive) {
-        state.phase += 0.04 + (state.speed / 100) * 0.22;
-        renderRoofline();
-      }
-    }, 60);
+    const vpD = document.getElementById("vp-desktop"), vpM = document.getElementById("vp-mobile");
+    vpD.addEventListener("click", () => { document.getElementById("card-frame").classList.remove("mobile"); vpD.className = "px-2.5 py-1 rounded text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"; vpM.className = "px-2.5 py-1 rounded text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer"; });
+    vpM.addEventListener("click", () => { document.getElementById("card-frame").classList.add("mobile"); vpM.className = "px-2.5 py-1 rounded text-[13px] font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"; vpD.className = "px-2.5 py-1 rounded text-[13px] font-medium text-[var(--muted-foreground)] cursor-pointer"; });
 
+    document.getElementById("btn-power").addEventListener("click", () => { state.power = !state.power; syncUI(); });
+    document.querySelectorAll(".acc-trigger").forEach(b => b.addEventListener("click", () => b.parentElement.classList.toggle("open")));
+    document.getElementById("slider-dim").addEventListener("input", e => { state.brightness = Number(e.target.value); syncUI(); });
+    document.getElementById("slider-speed").addEventListener("input", e => { state.speed = Number(e.target.value); syncUI(); });
+    document.getElementById("slider-block").addEventListener("input", e => { state.blockSize = Number(e.target.value); state.effect = state.blockSize === 1 ? "Alternating" : "Color Blocks"; state.speed = 0; state.activeScene = null; syncUI(); });
+    document.querySelectorAll("#seg-pattern button").forEach(b => b.addEventListener("click", () => { state.effect = b.dataset.pat; state.blockSize = b.dataset.pat === "Alternating" ? 1 : Math.max(2, state.blockSize); state.speed = 0; state.activeScene = null; syncUI(); }));
+    document.querySelectorAll("#seg-zone button").forEach(b => b.addEventListener("click", () => { state.zoneFilter = b.dataset.zone; document.querySelectorAll("#seg-zone button").forEach(x => x.classList.toggle("active", x === b)); renderRoofline(); }));
+    document.querySelectorAll("#seg-click button").forEach(b => b.addEventListener("click", () => { state.clickMode = b.dataset.click; document.querySelectorAll("#seg-click button").forEach(x => x.classList.toggle("active", x === b)); }));
+    document.getElementById("input-paint").addEventListener("input", e => { state.paintColor = e.target.value.toUpperCase(); });
+    document.getElementById("btn-clear-pucks").addEventListener("click", () => { state.overrides = {}; renderRoofline(); });
+
+    window.setInterval(() => { if (state.power && state.speed > 0) { state.phase += 0.04 + (state.speed / 100) * 0.22; renderRoofline(); } }, 65);
     syncUI();
   </script>
 </body>

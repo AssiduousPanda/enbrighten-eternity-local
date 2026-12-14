@@ -118,14 +118,14 @@ class TestBleProvisioner(unittest.IsolatedAsyncioTestCase):
         _FakeBleakClient.written_chunks.clear()
         prov = provisioner.TuyaBleProvisioner(bleak_client_cls=_FakeBleakClient)
         result = await prov.async_provision(
-            ble_device="f8:17:2d:ac:84:12",
+            ble_device="aa:bb:cc:dd:ee:ff",
             ssid="IoT_VLAN",
             password="localpassword",
             verify_lan=False,
         )
         self.assertEqual(len(result.local_key), 16)
         self.assertEqual(len(result.device_id), 22)
-        self.assertEqual(result.mac_address, "f8:17:2d:ac:84:12")
+        self.assertEqual(result.mac_address, "aa:bb:cc:dd:ee:ff")
         self.assertGreater(len(_FakeBleakClient.written_chunks), 3)
 
 
