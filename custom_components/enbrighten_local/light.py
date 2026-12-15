@@ -153,7 +153,7 @@ class EnbrightenEternityLight(CoordinatorEntity[EnbrightenCoordinator], LightEnt
         if ATTR_RGB_COLOR in kwargs:
             rgb = tuple(int(c) for c in kwargs[ATTR_RGB_COLOR])
             await self.coordinator.async_set_hardware_scene(
-                effect="Solid",
+                effect=None,
                 colors=[rgb],  # type: ignore[list-item]
                 brightness=bright_pct,
             )

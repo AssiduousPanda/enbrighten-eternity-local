@@ -8,6 +8,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
@@ -57,11 +58,16 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
             [StaticPathConfig(FRONTEND_CARD_URL, str(card_path), cache_headers=False)]
         )
 
-    # Auto-register or bump versioned Lovelace resource URL for automatic cache busting
+    # Inject versioned JS module directly into HA frontend (guarantees cache-busting on desktop & Companion app)
+    add_extra_js_url(hass, FRONTEND_CARD_VERSIONED_URL)
+
+    # Also keep Lovelace storage resources in sync if present
     lovelace = hass.data.get("lovelace")
     resources = getattr(lovelace, "resources", None) if lovelace else None
     if resources is not None and hasattr(resources, "async_items"):
         try:
+            if not getattr(resources, "loaded", True) and hasattr(resources, "async_load"):
+                await resources.async_load()
             items = list(resources.async_items())
             existing = next(
                 (item for item in items if str(item.get("url", "")).startswith(FRONTEND_CARD_URL)),
@@ -79,7 +85,7 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
                     {"res_type": "module", "url": FRONTEND_CARD_VERSIONED_URL},
                 )
         except Exception as err:  # noqa: BLE001
-            _LOGGER.debug("Could not auto-register Lovelace resource: %s", err)
+            _LOGGER.warning("Could not sync Lovelace resource URL: %s", err)
 
     hass.data[DOMAIN]["_frontend_registered"] = True
 
@@ -92,7 +98,7 @@ def _register_services(hass: HomeAssistant) -> None:
     async def handle_set_hardware_scene(call: ServiceCall) -> None:
         for coord in _get_coordinators(hass):
             await coord.async_set_hardware_scene(
-                effect=call.data["effect"],
+                effect=call.data.get("effect"),
                 colors=call.data.get("colors"),
                 speed=call.data.get("speed"),
                 brightness=call.data.get("brightness"),
@@ -177,7 +183,7 @@ def _register_services(hass: HomeAssistant) -> None:
         schema=vol.Schema(
             {
                 vol.Optional("entity_id"): cv.entity_ids,
-                vol.Required("effect"): cv.string,
+                vol.Optional("effect"): cv.string,
                 vol.Optional("colors"): list,
                 vol.Optional("speed"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
                 vol.Optional("brightness"): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),

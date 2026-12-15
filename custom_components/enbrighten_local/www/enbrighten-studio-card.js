@@ -1321,9 +1321,6 @@ class EnbrightenStudioCard extends HTMLElement {
         this._callService("enbrighten_local", "set_hardware_scene", {
           entity_id: snap.ids.light,
           effect: el.dataset.fx,
-          colors: this._palette,
-          speed: snap.speed,
-          brightness: snap.brightness,
         });
       });
     });
@@ -1374,11 +1371,8 @@ class EnbrightenStudioCard extends HTMLElement {
     root.getElementById("btn-apply-palette")?.addEventListener("click", () => {
       this._editingPalette = false;
       this._callService("enbrighten_local", "set_hardware_scene", {
-        entity_id: this._config.entity,
-        effect: HARDWARE_EFFECTS.includes(snap.effect) ? snap.effect : "Solid",
+        entity_id: snap.ids.light,
         colors: this._palette,
-        speed: snap.speed,
-        brightness: snap.brightness,
       });
     });
 
@@ -1505,7 +1499,10 @@ class EnbrightenStudioCard extends HTMLElement {
   }
 }
 
-customElements.define("enbrighten-studio-card", EnbrightenStudioCard);
+if (!customElements.get("enbrighten-studio-card")) {
+  customElements.define("enbrighten-studio-card", EnbrightenStudioCard);
+}
+console.info("%c ENBRIGHTEN-STUDIO-CARD v0.0.11 ", "color:#fff;background:#03a9f4;font-weight:700;padding:2px 6px;border-radius:4px;");
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "enbrighten-studio-card",

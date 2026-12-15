@@ -487,14 +487,12 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self._async_push_state()
 
     async def async_set_kelvin(self, kelvin: int) -> None:
-        """Set white color temperature (2200K..6000K)."""
+        """Set white color temperature (2200K..6000K) without resetting active effect or speed."""
         await self.animator.stop()
         k = clamp(kelvin, 2200, 6000)
-        self.active_pattern = None
         self.active_scene = None
         self.state.power = True
         self.state.mode = MODE_KELVIN
-        self.state.effect_id = HARDWARE_EFFECTS["Solid"]
         self.state.kelvin = k
         self.state.wrgb_colors = None
         self.state.scene_id = None
@@ -504,36 +502,50 @@ class EnbrightenCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def async_set_hardware_scene(
         self,
-        effect: str,
+        effect: str | None = None,
         colors: list[str] | list[tuple[int, int, int]] | None = None,
         speed: int | None = None,
         brightness: int | None = None,
         bulb_mask: list[int] | None = None,
     ) -> None:
-        """Activate one of the 21 native hardware effects with 1..6 colors."""
+        """Update effect, colors, speed, brightness, or bulb_mask independently without clobbering others."""
         await self.animator.stop()
-        effect_id = HARDWARE_EFFECTS.get(effect, HARDWARE_EFFECTS["Solid"])
-        parsed_colors: list[tuple[int, int, int]] = []
-        if colors:
-            for c in colors[:6]:
-                parsed_colors.append(hex_to_rgb(c) if isinstance(c, str) else c)
-        else:
-            parsed_colors = list(self.state.colors)
 
-        self.active_pattern = None
+        # If only changing colors while a static block pattern is active, preserve the pattern & block size
+        if effect is None and colors is not None and self.active_pattern:
+            await self.async_set_static_block_pattern(
+                colors=colors,
+                block_size=self.block_size,
+                brightness=brightness,
+                bulb_mask=bulb_mask if bulb_mask is not None else self.state.bulb_mask,
+            )
+            return
+
+        self.active_scene = None
         self.state.power = True
         self.state.mode = MODE_HARDWARE_EFFECT
-        self.state.effect_id = effect_id
-        self.state.kelvin = None
-        self.state.wrgb_colors = None
         self.state.scene_id = None
-        self.state.colors = parsed_colors
         self.state.per_bulb_frames = None
+
+        if effect is not None:
+            self.active_pattern = None
+            self.state.effect_id = HARDWARE_EFFECTS.get(effect, self.state.effect_id)
+
+        if colors is not None and colors:
+            parsed_colors: list[tuple[int, int, int]] = [
+                hex_to_rgb(c) if isinstance(c, str) else c for c in colors[:6]
+            ]
+            self.state.kelvin = None
+            self.state.wrgb_colors = None
+            self.state.colors = parsed_colors
+
         if speed is not None:
             self.state.speed = clamp(speed, 0, 100)
         if brightness is not None:
             self.state.brightness = clamp(brightness, 1, 100)
-        self.state.bulb_mask = bulb_mask
+        if bulb_mask is not None:
+            self.state.bulb_mask = bulb_mask
+
         await self._async_push_state()
 
     async def async_set_static_block_pattern(

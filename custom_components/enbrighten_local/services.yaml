@@ -10,7 +10,7 @@ set_hardware_scene:
           domain: light
     effect:
       name: Effect
-      required: true
+      required: false
       selector:
         select:
           options:
