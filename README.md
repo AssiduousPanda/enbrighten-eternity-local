@@ -1,22 +1,37 @@
 # Enbrighten Eternity Local (Zero-Cloud Home Assistant Integration)
 
-100% local, zero-cloud Home Assistant custom integration (`custom_components/enbrighten_local`) paired with a theme-adaptive Lovelace studio card (`enbrighten-studio-card.js`) for **Enbrighten Eternity Eave Lights** over Tuya LAN Protocol v3.5 and local BLE Wi-Fi provisioning.
+100% local, zero-cloud Home Assistant custom integration (`custom_components/enbrighten_local`) paired with a theme-adaptive Lovelace studio card (`enbrighten-studio-card.js`) for **Enbrighten Eternity Eave Lights** over Tuya LAN Protocol (`v3.5` / `v3.4` / `v3.3`) and local BLE Wi-Fi provisioning.
+
+---
+
+## Features
+
+- **100% Local LAN Control:** Direct TCP port `6668` control with automatic protocol version probing (`3.5` → `3.4` → `3.3`), non-blocking command dispatch, and persistent socket recovery.
+- **Two Onboarding Paths:**
+  - **Enbrighten Account Key Extraction (One-Time):** Sign in once with your Enbrighten app email & password to extract your `local_key` (no Tuya Developer Portal project needed), then block WAN access.
+  - **Zero-Cloud BLE Provisioning:** Pair factory-reset controllers directly over Bluetooth (`0xFD50` / `0x07D0`) using offline-generated credentials.
+- **Theme-Adaptive Lovelace Studio Card:**
+  - Automatically served and cache-busted by Home Assistant (`add_extra_js_url`), adapting to your native HA Light or Dark theme.
+  - **Scenes-First Grid:** 43 built-in presets across **Architectural**, **Holidays**, **Seasons**, and **Celebration**, plus **Save current** and per-tile **`✎` Edit / Rename / Categorize / Overwrite / Delete**.
+  - **Single-Change Tuning:** Adjust RGB palette (`1–6` stops), `2200K–6000K` dedicated-white Kelvin presets, `1–4` puck static blocks, any of the 21 native hardware effects, dimming, or speed independently without overwriting other settings.
+  - **End-of-Strand Calibration Wizard:** Step a green marker puck (`-10`, `-1`, `+1`, `+10`) to your final physical bulb, tag roof peaks/corners, and lock the strand length into controller flash.
 
 ---
 
 ## Installation (HACS & Manual)
 
-### HACS Custom Repository
+### HACS (Recommended)
 1. Open **HACS → Integrations → ⋮ → Custom repositories**.
-2. Add this repository URL and select **Integration**.
+2. Add `https://github.com/AssiduousPanda/enbrighten-eternity-local` and select **Integration**.
 3. Install **Enbrighten Eternity Local** and restart Home Assistant.
+4. Future releases appear automatically under **Settings → System → Updates**.
 
 ### Manual Installation
 1. Copy `custom_components/enbrighten_local/` into your Home Assistant `/config/custom_components/` directory.
 2. Restart Home Assistant.
 
-### Lovelace Studio Card
-The integration automatically serves `enbrighten-studio-card.js` at `/enbrighten_local/enbrighten-studio-card.js` and registers it as a Lovelace module resource. Add the card to any dashboard:
+### Adding the Studio Card to a Dashboard
+The integration automatically registers `/enbrighten_local/enbrighten-studio-card.js?v=<version>` in Home Assistant's frontend — no manual Lovelace resource entry is required. Add the card to any dashboard:
 
 ```yaml
 type: custom:enbrighten-studio-card
@@ -26,37 +41,40 @@ title: Eternity Eave Lights
 
 ---
 
-## Migrating & Setting Up Your Controller
+## Setting Up Your Controller
 
 You have two paths to move your Enbrighten Eternity lights onto local Home Assistant control:
 
-- **Option 1: Direct Local Takeover (Recommended)** — Fast, keeps your current Wi-Fi pairing and saved strand length intact, and requires no physical reset.
-- **Option 2: Zero-Cloud BLE Re-Provisioning** — Completely dissociates the controller from cloud servers with a freshly generated offline `local_key`.
+- **Option 1: One-Time Enbrighten Key Extraction (Recommended)** — Keeps your current Wi-Fi pairing and saved strand length intact without touching the physical controller.
+- **Option 2: Zero-Cloud BLE Re-Provisioning** — Factory-resets the controller and provisions it locally over Bluetooth with a freshly generated offline `local_key`.
 
 ---
 
-### Option 1: Direct Local Takeover (Recommended, No Physical Reset Required)
+### Option 1: One-Time Enbrighten Key Extraction (Recommended)
 
-Because an already-installed controller is connected to Wi-Fi and has your strand length saved, you can take over local control without climbing up to the control box:
+Because an already-installed controller is connected to Wi-Fi and has your strand length saved, you can take over local control from Home Assistant:
 
-1. **Find the Controller's Local LAN IP:**
-   - Check your router's DHCP client list for the Enbrighten controller's MAC address (`<CONTROLLER_MAC>`) and assign it a **static DHCP IP reservation** on your 2.4 GHz IoT network/VLAN.
-   - *Verify:* Confirm the controller responds to a local `ping` from your network.
-2. **Extract the Existing Local Key Once (Enbrighten OEM Login):**
+1. **Assign a Static DHCP IP:**
+   - In your router's DHCP settings, find your Enbrighten controller on your 2.4 GHz IoT network/VLAN and assign it a **static IP reservation**.
+   - *Verify:* Confirm the controller responds to a local `ping` at that IP.
+2. **Extract Your Local Key in Home Assistant:**
    - Go to **Settings → Devices & Services → Add Integration → Enbrighten Eternity Local**.
-   - Choose **Optional Legacy Cloud Key Fetch (One-Time)** and sign in with your **Enbrighten App Email**, **Enbrighten App Password**, and **Country Code** (`1` for US/Canada).
-   - *(Why this works where `iot.tuya.com` fails: Enbrighten devices use Enbrighten's white-labeled Tuya OEM schema, so the integration bootstraps `oem.json` from `ghcr.io/ctrought/enbrighten2mqtt` automatically and authenticates directly against Enbrighten's mobile OEM API.)*
-   - Select your discovered controller, enter or auto-discover its static LAN IP, and submit.
-   - *Verify:* Confirm the device is added and toggling `light.eternity_eave_lights` controls the lights immediately.
-4. **Sever Cloud Access:**
-   - Force-close the official Enbrighten mobile app (so it does not contend for the controller's single TCP port `6668` socket) and create a firewall rule blocking WAN/internet access for the controller's IP/MAC.
-   - *Verify:* Disable Wi-Fi on your phone (test over cellular) and confirm the official Enbrighten app shows the lights offline while Home Assistant continues controlling them locally.
+   - Choose **Optional Legacy Cloud Key Fetch (One-Time)**.
+   - Enter your **Enbrighten App Email**, **Enbrighten App Password**, and **Country Code** (`1` for US/Canada).
+   - *(Note: The integration automatically bootstraps `oem.json` from `ghcr.io/ctrought/enbrighten2mqtt` and authenticates against Enbrighten's mobile OEM API — no `iot.tuya.com` developer account is needed.)*
+   - Select your discovered controller, enter its static LAN IP (or leave blank to auto-discover via UDP `6666`/`6667`), and submit.
+   - *Verify:* Toggle `light.eternity_eave_lights` in Home Assistant and confirm the eave lights respond immediately.
+3. **Sever Cloud Access:**
+   - Force-close the official Enbrighten mobile app (so it does not contend for the controller's single TCP port `6668` socket) and add a firewall rule blocking WAN/internet access for the controller's IP/MAC.
+   - *Verify:* Disable Wi-Fi on your phone (test over cellular) and confirm the Enbrighten app shows the lights offline while Home Assistant continues controlling them locally.
+
+> **Already have your `device_id` and 16-char `local_key`?** Choose **Direct Local Entry** in the setup menu instead.
 
 ---
 
 ### Option 2: Zero-Cloud BLE Re-Provisioning (Total Cloud Severance)
 
-If you want the controller completely dissociated from cloud servers with a brand-new locally generated key, reset and re-pair it over Bluetooth:
+If you want the controller completely dissociated from cloud servers with a brand-new offline-generated key:
 
 1. **Enter BLE Pairing Mode:**
    - **From the app (ground level):** Open the device settings screen in the Enbrighten app and tap **Remove Device**. This factory-resets the controller and places it into rapid-blinking BLE pairing mode.
@@ -88,9 +106,9 @@ Configure your router/firewall so the controller operates exclusively on your 2.
 
 ---
 
-## End-of-Strand Calibration Wizard
+## Troubleshooting & Diagnostics
 
-1. Click **Calibrate strand** in the top-right corner of the Studio Card.
-2. The wizard temporarily sets strand length to **150**, lights bulbs `1..(cursor - 1)` in dim warm white (`2700K` at `15%`), and lights bulb `cursor` in **bright green (`#00FF00` at `100%`)**.
-3. Use **`-10`**, **`-1`**, **`+1`**, **`+10`** to step the green marker onto your final physical puck, optionally tagging **Peak** or **Corner** landmarks along the way.
-4. Click **Lock strand length** to write the exact bulb count into the controller's flash memory.
+- **Connection & Protocol State:** Inspect `sensor.eternity_eave_lights_diagnostics` in **Developer Tools → States** to view `connected`, `protocol_version`, `raw_dp106`, `discovered_dps`, and `last_error`.
+- **Download Diagnostics:** Go to **Settings → Devices & Services → Enbrighten Eternity Local → ⋮ → Download diagnostics** (your `local_key` is automatically redacted).
+- **Tuya `Err 914`:** Indicates a `local_key` mismatch. Delete the integration entry and re-add using **Optional Legacy Cloud Key Fetch (One-Time)** or **BLE Re-Provisioning**.
+- **Lights Unavailable / Socket Busy:** Ensure the official Enbrighten mobile app is force-closed on devices on the same Wi-Fi, as the controller only accepts one active TCP `6668` client at a time.
